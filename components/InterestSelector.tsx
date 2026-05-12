@@ -1,3 +1,4 @@
+import { Ionicons } from '@expo/vector-icons';
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { colours, radius, spacing } from '../styles/theme';
@@ -24,6 +25,7 @@ export function InterestSelector({ options, selected, onChange }: InterestSelect
             onPress={() => toggle(option)}
             style={[styles.chip, active && styles.activeChip]}
           >
+            {active ? <Ionicons name="checkmark-circle" size={16} color={colours.blue} /> : null}
             <Text style={[styles.chipText, active && styles.activeText]}>{option}</Text>
           </Pressable>
         );
@@ -39,20 +41,24 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   chip: {
-    borderRadius: radius.md,
+    minHeight: 42,
+    borderRadius: radius.pill,
     borderWidth: 1,
     borderColor: colours.line,
-    backgroundColor: colours.white,
+    backgroundColor: colours.surface,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
   },
   activeChip: {
     borderColor: colours.blue,
     backgroundColor: colours.blueSoft,
   },
   chipText: {
-    color: colours.charcoal,
-    fontWeight: '700',
+    color: colours.inkSoft,
+    fontWeight: '900',
   },
   activeText: {
     color: colours.blue,

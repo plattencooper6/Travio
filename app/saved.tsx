@@ -6,8 +6,9 @@ import { PrimaryButton } from '../components/PrimaryButton';
 import { SavedPlaceList } from '../components/SavedPlaceList';
 import { ScreenContainer } from '../components/ScreenContainer';
 import { useAppData } from '../context/AppDataContext';
+import { useAuth } from '../context/AuthContext';
 import { Attraction } from '../types/attraction';
-import { colours, radius, spacing, typography } from '../styles/theme';
+import { colours, radius, softShadow, spacing, typography } from '../styles/theme';
 
 type SortMode = 'area' | 'category' | 'rating' | 'estimated time';
 
@@ -23,8 +24,11 @@ function minutesFromEstimate(place: Attraction) {
 }
 
 export default function SavedScreen() {
+  const { user } = useAuth();
   const { savedAttractions, removeSavedPlace } = useAppData();
   const [sortMode, setSortMode] = useState<SortMode>('rating');
+  const freeLimit = 10;
+  const limitPercent = Math.min((savedAttractions.length / freeLimit) * 100, 100);
 
   const sortedPlaces = useMemo(() => {
     return [...savedAttractions].sort((a, b) => {
@@ -36,16 +40,37 @@ export default function SavedScreen() {
   }, [savedAttractions, sortMode]);
 
   return (
-    <ScreenContainer showTabs title="Saved places" subtitle="Your right-swiped trip list lives here.">
+    <ScreenContainer showTabs title="Saved places" subtitle="Your right-swiped shortlist for the trip.">
       {savedAttractions.length === 0 ? (
         <View style={styles.empty}>
-          <Ionicons name="heart-outline" size={44} color={colours.blue} />
+          <View style={styles.emptyIcon}>
+            <Ionicons name="heart-outline" size={38} color={colours.blue} />
+          </View>
           <Text style={styles.emptyTitle}>No places saved yet.</Text>
-          <Text style={styles.emptyCopy}>Swipe right on attractions to build your trip.</Text>
-          <PrimaryButton title="Go to Discover" onPress={() => router.push('/feed')} />
+          <Text style={styles.emptyCopy}>Swipe right on attractions in Discover and Travio will turn your favourites into an itinerary.</Text>
+          <PrimaryButton title="Go to Discover" onPress={() => router.push('/feed')} icon={<Ionicons name="compass-outline" size={18} color={colours.white} />} />
         </View>
       ) : (
         <>
+          <View style={styles.summaryCard}>
+            <View>
+              <Text style={styles.summaryLabel}>Trip shortlist</Text>
+              <Text style={styles.summaryValue}>{savedAttractions.length} saved places</Text>
+            </View>
+            {!user?.isPremium ? (
+              <View style={styles.limitWrap}>
+                <Text style={styles.limitText}>{savedAttractions.length}/{freeLimit} free saves</Text>
+                <View style={styles.limitTrack}>
+                  <View style={[styles.limitFill, { width: `${limitPercent}%` }]} />
+                </View>
+              </View>
+            ) : (
+              <View style={styles.premiumPill}>
+                <Ionicons name="diamond" size={14} color={colours.blue} />
+                <Text style={styles.premiumText}>Unlimited</Text>
+              </View>
+            )}
+          </View>
           <View style={styles.sortRow}>
             {sortModes.map((mode) => {
               const active = sortMode === mode;
@@ -61,7 +86,7 @@ export default function SavedScreen() {
             })}
           </View>
           <SavedPlaceList places={sortedPlaces} onRemove={removeSavedPlace} />
-          <PrimaryButton title="Create Itinerary" onPress={() => router.push('/itinerary')} />
+          <PrimaryButton title="Create Itinerary" onPress={() => router.push('/itinerary')} icon={<Ionicons name="map-outline" size={18} color={colours.white} />} />
         </>
       )}
     </ScreenContainer>
@@ -69,13 +94,63 @@ export default function SavedScreen() {
 }
 
 const styles = StyleSheet.create({
+  summaryCard: {
+    borderRadius: radius.xl,
+    backgroundColor: colours.ink,
+    padding: spacing.xl,
+    gap: spacing.md,
+    ...softShadow,
+  },
+  summaryLabel: {
+    color: 'rgba(255,255,255,0.72)',
+    fontSize: 12,
+    fontWeight: '900',
+    textTransform: 'uppercase',
+  },
+  summaryValue: {
+    ...typography.h1,
+    color: colours.white,
+    marginTop: 3,
+  },
+  limitWrap: {
+    gap: spacing.xs,
+  },
+  limitText: {
+    color: 'rgba(255,255,255,0.82)',
+    fontWeight: '900',
+  },
+  limitTrack: {
+    height: 8,
+    borderRadius: radius.pill,
+    overflow: 'hidden',
+    backgroundColor: 'rgba(255,255,255,0.18)',
+  },
+  limitFill: {
+    height: '100%',
+    borderRadius: radius.pill,
+    backgroundColor: colours.green,
+  },
+  premiumPill: {
+    alignSelf: 'flex-start',
+    borderRadius: radius.pill,
+    backgroundColor: colours.blueSoft,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+  },
+  premiumText: {
+    color: colours.blue,
+    fontWeight: '900',
+  },
   sortRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: spacing.sm,
   },
   sortChip: {
-    borderRadius: radius.md,
+    borderRadius: radius.pill,
     backgroundColor: colours.white,
     borderWidth: 1,
     borderColor: colours.line,
@@ -98,12 +173,21 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     minHeight: 420,
-    borderRadius: radius.lg,
+    borderRadius: radius.xl,
     backgroundColor: colours.white,
     borderWidth: 1,
     borderColor: colours.line,
     padding: spacing.xl,
     gap: spacing.md,
+    ...softShadow,
+  },
+  emptyIcon: {
+    width: 82,
+    height: 82,
+    borderRadius: 41,
+    backgroundColor: colours.blueSoft,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   emptyTitle: {
     ...typography.h2,

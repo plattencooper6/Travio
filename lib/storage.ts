@@ -5,6 +5,7 @@ import { Attraction } from '../types/attraction';
 import { Itinerary } from '../types/itinerary';
 import { User } from '../types/user';
 import { UserPreferences } from '../types/preferences';
+import { deleteRemoteState, getRemoteState, saveRemoteState } from './supabaseRest';
 
 const SESSION_KEY = 'travio.session';
 const SAVED_ATTRACTIONS_KEY = 'travio.savedAttractions';
@@ -48,6 +49,47 @@ function parseJson<T>(raw: string | null, fallback: T): T {
   }
 }
 
+async function saveJsonState(key: string, value: unknown) {
+  await AsyncStorage.setItem(key, JSON.stringify(value));
+  void saveRemoteState(key, value);
+}
+
+async function getJsonState<T>(key: string, fallback: T) {
+  const localRaw = await AsyncStorage.getItem(key);
+  if (localRaw) return parseJson<T>(localRaw, fallback);
+
+  const remote = await getRemoteState<T>(key);
+  if (remote !== undefined) {
+    await AsyncStorage.setItem(key, JSON.stringify(remote));
+    return remote;
+  }
+
+  return fallback;
+}
+
+async function removeJsonState(key: string) {
+  await AsyncStorage.removeItem(key);
+  void deleteRemoteState(key);
+}
+
+async function saveStringState(key: string, value: string) {
+  await AsyncStorage.setItem(key, value);
+  void saveRemoteState(key, value);
+}
+
+async function getStringState(key: string) {
+  const local = await AsyncStorage.getItem(key);
+  if (local) return local;
+
+  const remote = await getRemoteState<string>(key);
+  if (remote !== undefined) {
+    await AsyncStorage.setItem(key, remote);
+    return remote;
+  }
+
+  return null;
+}
+
 export async function saveSession(user: User) {
   await setSecureItem(SESSION_KEY, JSON.stringify(user));
 }
@@ -63,55 +105,55 @@ export async function clearSession() {
 export async function saveAttraction(attraction: Attraction) {
   const saved = await getSavedAttractions();
   const next = saved.some((item) => item.id === attraction.id) ? saved : [...saved, attraction];
-  await AsyncStorage.setItem(SAVED_ATTRACTIONS_KEY, JSON.stringify(next));
+  await saveJsonState(SAVED_ATTRACTIONS_KEY, next);
   return next;
 }
 
 export async function removeSavedAttraction(id: string) {
   const next = (await getSavedAttractions()).filter((item) => item.id !== id);
-  await AsyncStorage.setItem(SAVED_ATTRACTIONS_KEY, JSON.stringify(next));
+  await saveJsonState(SAVED_ATTRACTIONS_KEY, next);
   return next;
 }
 
 export async function getSavedAttractions() {
-  return parseJson<Attraction[]>(await AsyncStorage.getItem(SAVED_ATTRACTIONS_KEY), []);
+  return getJsonState<Attraction[]>(SAVED_ATTRACTIONS_KEY, []);
 }
 
 export async function clearSavedAttractions() {
-  await AsyncStorage.removeItem(SAVED_ATTRACTIONS_KEY);
+  await removeJsonState(SAVED_ATTRACTIONS_KEY);
 }
 
 export async function saveItinerary(itinerary: Itinerary) {
   const itineraries = await getItineraries();
   const next = [itinerary, ...itineraries.filter((item) => item.id !== itinerary.id)];
-  await AsyncStorage.setItem(ITINERARIES_KEY, JSON.stringify(next));
+  await saveJsonState(ITINERARIES_KEY, next);
   return next;
 }
 
 export async function getItineraries() {
-  return parseJson<Itinerary[]>(await AsyncStorage.getItem(ITINERARIES_KEY), []);
+  return getJsonState<Itinerary[]>(ITINERARIES_KEY, []);
 }
 
 export async function saveUserPreferences(preferences: UserPreferences) {
-  await AsyncStorage.setItem(USER_PREFERENCES_KEY, JSON.stringify(preferences));
+  await saveJsonState(USER_PREFERENCES_KEY, preferences);
 }
 
 export async function getUserPreferences() {
-  return parseJson<UserPreferences | null>(await AsyncStorage.getItem(USER_PREFERENCES_KEY), null);
+  return getJsonState<UserPreferences | null>(USER_PREFERENCES_KEY, null);
 }
 
 export async function resetUserPreferences() {
-  await AsyncStorage.removeItem(USER_PREFERENCES_KEY);
+  await removeJsonState(USER_PREFERENCES_KEY);
 }
 
 export async function saveSelectedDestination(destination: string) {
-  await AsyncStorage.setItem(SELECTED_DESTINATION_KEY, destination);
+  await saveStringState(SELECTED_DESTINATION_KEY, destination);
 }
 
 export async function getSelectedDestination() {
-  return AsyncStorage.getItem(SELECTED_DESTINATION_KEY);
+  return getStringState(SELECTED_DESTINATION_KEY);
 }
 
 export async function clearSelectedDestination() {
-  await AsyncStorage.removeItem(SELECTED_DESTINATION_KEY);
+  await removeJsonState(SELECTED_DESTINATION_KEY);
 }

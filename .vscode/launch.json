@@ -7,6 +7,34 @@
         {
             "type": "node",
             "request": "launch",
+            "name": "Expo: start web",
+            "runtimeExecutable": "C:/Users/2plattenc/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/bin/node.exe",
+            "program": "${workspaceFolder}/node_modules/expo/bin/cli",
+            "args": [
+                "start",
+                "--web"
+            ],
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal",
+            "internalConsoleOptions": "neverOpen"
+        },
+        {
+            "type": "node",
+            "request": "launch",
+            "name": "Expo: start LAN / Expo Go",
+            "runtimeExecutable": "C:/Users/2plattenc/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/bin/node.exe",
+            "program": "${workspaceFolder}/node_modules/expo/bin/cli",
+            "args": [
+                "start",
+                "--lan"
+            ],
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal",
+            "internalConsoleOptions": "neverOpen"
+        },
+        {
+            "type": "node",
+            "request": "launch",
             "name": "Launch Program",
             "skipFiles": [
                 "<node_internals>/**"

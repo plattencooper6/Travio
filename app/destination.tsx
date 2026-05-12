@@ -5,10 +5,10 @@ import { Alert, StyleSheet, Text, View } from 'react-native';
 import { DestinationSearch } from '../components/DestinationSearch';
 import { ScreenContainer } from '../components/ScreenContainer';
 import { useAppData } from '../context/AppDataContext';
-import { colours, radius, spacing } from '../styles/theme';
+import { colours, radius, softShadow, spacing, typography } from '../styles/theme';
 
 export default function DestinationScreen() {
-  const { selectedDestination, setDestination } = useAppData();
+  const { preferences, selectedDestination, setDestination } = useAppData();
   const [loadingLocation, setLoadingLocation] = useState(false);
 
   const selectDestination = async (destination: string) => {
@@ -34,17 +34,23 @@ export default function DestinationScreen() {
   };
 
   return (
-    <ScreenContainer showTabs title="Discover" subtitle="Search a city, country or destination to begin.">
+    <ScreenContainer showTabs title="Discover" subtitle="Choose a destination and Travio will build a swipeable list of places.">
       {selectedDestination ? (
         <View style={styles.current}>
-          <Text style={styles.currentLabel}>Current destination</Text>
-          <Text style={styles.currentValue}>{selectedDestination}</Text>
+          <View style={styles.currentIcon}>
+            <Text style={styles.currentIconText}>✓</Text>
+          </View>
+          <View style={styles.currentBody}>
+            <Text style={styles.currentLabel}>Current destination</Text>
+            <Text style={styles.currentValue}>{selectedDestination}</Text>
+          </View>
         </View>
       ) : null}
       <DestinationSearch
         initialValue={selectedDestination}
         onSelect={selectDestination}
         onUseCurrentLocation={loadingLocation ? undefined : useCurrentLocation}
+        recentDestinations={preferences.destinationSearches}
       />
     </ScreenContainer>
   );
@@ -52,11 +58,31 @@ export default function DestinationScreen() {
 
 const styles = StyleSheet.create({
   current: {
-    borderRadius: radius.lg,
+    borderRadius: radius.xl,
     backgroundColor: colours.white,
     borderWidth: 1,
     borderColor: colours.line,
     padding: spacing.lg,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    ...softShadow,
+  },
+  currentIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: colours.greenSoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  currentIconText: {
+    color: colours.green,
+    fontWeight: '900',
+    fontSize: 18,
+  },
+  currentBody: {
+    flex: 1,
     gap: spacing.xs,
   },
   currentLabel: {
@@ -65,8 +91,7 @@ const styles = StyleSheet.create({
     fontSize: 12,
   },
   currentValue: {
+    ...typography.h2,
     color: colours.ink,
-    fontSize: 18,
-    fontWeight: '900',
   },
 });

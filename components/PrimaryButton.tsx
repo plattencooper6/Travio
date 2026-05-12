@@ -1,6 +1,6 @@
 import React from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
-import { colours, radius, spacing } from '../styles/theme';
+import { colours, radius, shadow, spacing } from '../styles/theme';
 
 type PrimaryButtonProps = {
   title: string;
@@ -27,7 +27,7 @@ export function PrimaryButton({
       style={({ pressed }) => [
         styles.button,
         styles[variant],
-        (pressed || disabled) && styles.pressed,
+        pressed && !disabled && styles.pressed,
         disabled && styles.disabled,
       ]}
     >
@@ -47,8 +47,8 @@ export function PrimaryButton({
 
 const styles = StyleSheet.create({
   button: {
-    minHeight: 54,
-    borderRadius: radius.md,
+    minHeight: 56,
+    borderRadius: radius.pill,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: spacing.lg,
@@ -59,10 +59,11 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   primary: {
-    backgroundColor: colours.ink,
+    backgroundColor: colours.blue,
+    ...shadow,
   },
   secondary: {
-    backgroundColor: colours.white,
+    backgroundColor: colours.surface,
     borderWidth: 1,
     borderColor: colours.line,
   },
@@ -73,7 +74,8 @@ const styles = StyleSheet.create({
     backgroundColor: colours.coral,
   },
   pressed: {
-    opacity: 0.74,
+    opacity: 0.82,
+    transform: [{ scale: 0.98 }],
   },
   disabled: {
     opacity: 0.45,
@@ -81,7 +83,7 @@ const styles = StyleSheet.create({
   text: {
     color: colours.ink,
     fontSize: 16,
-    fontWeight: '800',
+    fontWeight: '900',
   },
   lightText: {
     color: colours.white,

@@ -8,7 +8,7 @@ export function RecommendationLabel({ label }: { label?: string }) {
 
   return (
     <View style={styles.label}>
-      <Ionicons name="sparkles-outline" size={14} color={colours.blue} />
+      <Ionicons name="sparkles" size={14} color={colours.white} />
       <Text style={styles.text}>{label}</Text>
     </View>
   );
@@ -20,14 +20,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.xs,
-    backgroundColor: colours.blueSoft,
-    borderRadius: radius.sm,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: spacing.xs,
+    backgroundColor: 'rgba(36,107,254,0.92)',
+    borderRadius: radius.pill,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
   },
   text: {
-    color: colours.blue,
-    fontWeight: '800',
+    color: colours.white,
+    fontWeight: '900',
     fontSize: 12,
   },
 });

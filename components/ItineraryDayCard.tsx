@@ -1,27 +1,53 @@
 import { Ionicons } from '@expo/vector-icons';
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
-import { ItineraryDay } from '../types/itinerary';
-import { colours, radius, spacing, typography } from '../styles/theme';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { ItineraryDay, ItineraryItem } from '../types/itinerary';
+import { colours, radius, softShadow, spacing, typography } from '../styles/theme';
 
-export function ItineraryDayCard({ day }: { day: ItineraryDay }) {
+type ItineraryDayCardProps = {
+  day: ItineraryDay;
+  checkedItems?: Record<string, boolean>;
+  onToggleItem?: (key: string) => void;
+};
+
+export function itineraryItemKey(day: ItineraryDay, item: ItineraryItem) {
+  return `${day.dayNumber}-${item.time}-${item.attractionId}`;
+}
+
+export function ItineraryDayCard({ day, checkedItems = {}, onToggleItem }: ItineraryDayCardProps) {
   return (
     <View style={styles.card}>
       <Text style={styles.title}>{day.title}</Text>
+      <Text style={styles.subtitle}>{day.items.length} planned stops</Text>
       <View style={styles.timeline}>
-        {day.items.map((item) => (
-          <View key={`${day.dayNumber}-${item.time}-${item.attractionId}`} style={styles.item}>
-            <View style={styles.dot}>
-              <Ionicons name="time-outline" size={15} color={colours.blue} />
-            </View>
-            <View style={styles.itemBody}>
-              <Text style={styles.time}>{item.time}</Text>
-              <Text style={styles.place}>{item.placeName}</Text>
-              <Text style={styles.notes}>{item.notes}</Text>
-              <Text style={styles.duration}>{item.estimatedDuration}</Text>
-            </View>
-          </View>
-        ))}
+        {day.items.map((item) => {
+          const key = itineraryItemKey(day, item);
+          const checked = Boolean(checkedItems[key]);
+
+          return (
+            <Pressable
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked }}
+              key={key}
+              onPress={() => onToggleItem?.(key)}
+              style={[styles.item, checked && styles.checkedItem]}
+            >
+              <View style={[styles.dot, checked && styles.checkedDot]}>
+                <Ionicons
+                  name={checked ? 'checkmark' : 'time-outline'}
+                  size={checked ? 18 : 15}
+                  color={checked ? colours.white : colours.blue}
+                />
+              </View>
+              <View style={styles.itemBody}>
+                <Text style={[styles.time, checked && styles.checkedText]}>{item.time}</Text>
+                <Text style={[styles.place, checked && styles.checkedPlace]}>{item.placeName}</Text>
+                <Text style={[styles.notes, checked && styles.checkedText]}>{item.notes}</Text>
+                <Text style={[styles.duration, checked && styles.checkedText]}>{item.estimatedDuration}</Text>
+              </View>
+            </Pressable>
+          );
+        })}
       </View>
     </View>
   );
@@ -34,18 +60,30 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colours.line,
     padding: spacing.lg,
-    gap: spacing.lg,
+    gap: spacing.sm,
+    ...softShadow,
   },
   title: {
     ...typography.h2,
     color: colours.ink,
   },
+  subtitle: {
+    color: colours.muted,
+    fontWeight: '800',
+    marginBottom: spacing.sm,
+  },
   timeline: {
-    gap: spacing.md,
+    gap: spacing.sm,
   },
   item: {
     flexDirection: 'row',
     gap: spacing.md,
+    borderRadius: radius.md,
+    padding: spacing.sm,
+    marginHorizontal: -spacing.sm,
+  },
+  checkedItem: {
+    backgroundColor: colours.greenSoft,
   },
   dot: {
     width: 34,
@@ -54,6 +92,9 @@ const styles = StyleSheet.create({
     backgroundColor: colours.blueSoft,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  checkedDot: {
+    backgroundColor: colours.green,
   },
   itemBody: {
     flex: 1,
@@ -69,6 +110,10 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '900',
   },
+  checkedPlace: {
+    color: colours.green,
+    textDecorationLine: 'line-through',
+  },
   notes: {
     color: colours.muted,
     lineHeight: 19,
@@ -77,5 +122,8 @@ const styles = StyleSheet.create({
     color: colours.charcoal,
     fontWeight: '800',
     fontSize: 12,
+  },
+  checkedText: {
+    color: colours.muted,
   },
 });

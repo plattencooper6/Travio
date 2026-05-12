@@ -1,7 +1,7 @@
 import React from 'react';
 import { Image, StyleSheet, Text, View } from 'react-native';
 import { FriendTravel } from '../types/friendTravel';
-import { colours, radius, spacing } from '../styles/theme';
+import { colours, radius, softShadow, spacing } from '../styles/theme';
 
 export function FriendTravelCard({ friend }: { friend: FriendTravel }) {
   const firstRecommendation = friend.recommendedAttractions[0];
@@ -24,11 +24,12 @@ const styles = StyleSheet.create({
   card: {
     flexDirection: 'row',
     gap: spacing.md,
-    borderRadius: radius.lg,
+    borderRadius: radius.xl,
     borderWidth: 1,
     borderColor: colours.line,
     backgroundColor: colours.white,
     padding: spacing.lg,
+    ...softShadow,
   },
   avatar: {
     width: 54,
@@ -46,8 +47,9 @@ const styles = StyleSheet.create({
     fontWeight: '900',
   },
   copy: {
-    color: colours.charcoal,
+    color: colours.inkSoft,
     lineHeight: 20,
+    fontWeight: '700',
   },
   meta: {
     color: colours.muted,

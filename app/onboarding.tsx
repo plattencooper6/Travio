@@ -1,32 +1,63 @@
 import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { ImageBackground, StyleSheet, Text, View } from 'react-native';
 import { PrimaryButton } from '../components/PrimaryButton';
 import { ScreenContainer } from '../components/ScreenContainer';
-import { colours, radius, spacing, typography } from '../styles/theme';
+import { colours, elevatedShadow, radius, spacing, typography } from '../styles/theme';
 
 export default function OnboardingScreen() {
   return (
-    <ScreenContainer scroll={false} contentStyle={styles.content}>
+    <ScreenContainer contentStyle={styles.content}>
       <View style={styles.logoRow}>
         <View style={styles.logo}>
           <Ionicons name="navigate-outline" size={32} color={colours.ink} />
         </View>
         <Text style={styles.brand}>Travio</Text>
       </View>
-      <View style={styles.hero}>
-        <Text style={styles.title}>Swipe your way to the perfect trip.</Text>
-        <Text style={styles.copy}>
-          Travio helps you discover attractions, save the places you like, and turn them into a simple travel itinerary.
-        </Text>
+      <ImageBackground
+        source={{ uri: 'https://picsum.photos/seed/travio-premium-hero/1200/1600' }}
+        resizeMode="cover"
+        style={styles.hero}
+        imageStyle={styles.heroImage}
+      >
+        <LinearGradient colors={['rgba(0,0,0,0.04)', 'rgba(0,0,0,0.25)', 'rgba(0,0,0,0.78)']} style={styles.heroGradient} />
+        <View style={styles.heroTopPill}>
+          <Ionicons name="sparkles" size={15} color={colours.white} />
+          <Text style={styles.heroTopText}>Swipe, save, plan</Text>
+        </View>
+        <View style={styles.heroCopy}>
+          <Text style={styles.title}>Find places you actually want to visit.</Text>
+          <Text style={styles.copy}>
+            Travio turns destination discovery into a visual feed, then builds your saved places into a clean itinerary.
+          </Text>
+        </View>
+      </ImageBackground>
+      <View style={styles.benefits}>
+        <Benefit icon="compass-outline" text="Personalised travel feed" />
+        <Benefit icon="heart-outline" text="Save places with a swipe" />
+        <Benefit icon="map-outline" text="Generate day-by-day itineraries" />
       </View>
       <View style={styles.actions}>
-        <PrimaryButton title="Create Account" onPress={() => router.push('/signup')} />
+        <PrimaryButton
+          title="Create Account"
+          onPress={() => router.push('/signup')}
+          icon={<Ionicons name="arrow-forward" size={18} color={colours.white} />}
+        />
         <PrimaryButton title="Log In" variant="secondary" onPress={() => router.push('/login')} />
       </View>
-      <Text style={styles.authMessage}>Create an account to start planning your trip.</Text>
+      <Text style={styles.authMessage}>Accounts keep your saved places, preferences, and itineraries synced across sessions.</Text>
     </ScreenContainer>
+  );
+}
+
+function Benefit({ icon, text }: { icon: keyof typeof Ionicons.glyphMap; text: string }) {
+  return (
+    <View style={styles.benefit}>
+      <Ionicons name={icon} size={18} color={colours.blue} />
+      <Text style={styles.benefitText}>{text}</Text>
+    </View>
   );
 }
 
@@ -42,12 +73,13 @@ const styles = StyleSheet.create({
   logo: {
     width: 62,
     height: 62,
-    borderRadius: radius.lg,
+    borderRadius: radius.xl,
     backgroundColor: colours.white,
     borderWidth: 1,
     borderColor: colours.line,
     alignItems: 'center',
     justifyContent: 'center',
+    ...elevatedShadow,
   },
   brand: {
     color: colours.ink,
@@ -55,15 +87,66 @@ const styles = StyleSheet.create({
     fontWeight: '900',
   },
   hero: {
+    minHeight: 430,
+    borderRadius: radius.xl,
+    overflow: 'hidden',
+    justifyContent: 'space-between',
+    padding: spacing.xl,
+    backgroundColor: colours.charcoal,
+    ...elevatedShadow,
+  },
+  heroImage: {
+    borderRadius: radius.xl,
+  },
+  heroGradient: {
+    ...StyleSheet.absoluteFillObject,
+  },
+  heroTopPill: {
+    alignSelf: 'flex-start',
+    borderRadius: radius.pill,
+    backgroundColor: 'rgba(255,255,255,0.18)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.24)',
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+  },
+  heroTopText: {
+    color: colours.white,
+    fontWeight: '900',
+    fontSize: 12,
+  },
+  heroCopy: {
     gap: spacing.md,
   },
   title: {
     ...typography.title,
-    color: colours.ink,
+    color: colours.white,
   },
   copy: {
     ...typography.body,
-    color: colours.muted,
+    color: 'rgba(255,255,255,0.86)',
+    fontWeight: '700',
+  },
+  benefits: {
+    gap: spacing.sm,
+  },
+  benefit: {
+    minHeight: 48,
+    borderRadius: radius.lg,
+    backgroundColor: colours.white,
+    borderWidth: 1,
+    borderColor: colours.line,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingHorizontal: spacing.lg,
+  },
+  benefitText: {
+    color: colours.inkSoft,
+    fontWeight: '900',
   },
   actions: {
     gap: spacing.md,
