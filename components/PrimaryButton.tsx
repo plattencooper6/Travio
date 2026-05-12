@@ -1,0 +1,89 @@
+import React from 'react';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { colours, radius, spacing } from '../styles/theme';
+
+type PrimaryButtonProps = {
+  title: string;
+  onPress: () => void;
+  variant?: 'primary' | 'secondary' | 'ghost' | 'danger';
+  disabled?: boolean;
+  loading?: boolean;
+  icon?: React.ReactNode;
+};
+
+export function PrimaryButton({
+  title,
+  onPress,
+  variant = 'primary',
+  disabled,
+  loading,
+  icon,
+}: PrimaryButtonProps) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      disabled={disabled || loading}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.button,
+        styles[variant],
+        (pressed || disabled) && styles.pressed,
+        disabled && styles.disabled,
+      ]}
+    >
+      {loading ? (
+        <ActivityIndicator color={variant === 'primary' ? colours.white : colours.ink} />
+      ) : (
+        <View style={styles.content}>
+          {icon}
+          <Text style={[styles.text, variant === 'primary' || variant === 'danger' ? styles.lightText : null]}>
+            {title}
+          </Text>
+        </View>
+      )}
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  button: {
+    minHeight: 54,
+    borderRadius: radius.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: spacing.lg,
+  },
+  content: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  primary: {
+    backgroundColor: colours.ink,
+  },
+  secondary: {
+    backgroundColor: colours.white,
+    borderWidth: 1,
+    borderColor: colours.line,
+  },
+  ghost: {
+    backgroundColor: 'transparent',
+  },
+  danger: {
+    backgroundColor: colours.coral,
+  },
+  pressed: {
+    opacity: 0.74,
+  },
+  disabled: {
+    opacity: 0.45,
+  },
+  text: {
+    color: colours.ink,
+    fontSize: 16,
+    fontWeight: '800',
+  },
+  lightText: {
+    color: colours.white,
+  },
+});

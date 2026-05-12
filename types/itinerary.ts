@@ -1,0 +1,28 @@
+import { TravelPace } from './preferences';
+
+export type ItineraryItem = {
+  time: string;
+  attractionId: string;
+  placeName: string;
+  notes: string;
+  estimatedDuration: string;
+};
+
+export type ItineraryDay = {
+  dayNumber: number;
+  title: string;
+  items: ItineraryItem[];
+};
+
+export type Itinerary = {
+  id: string;
+  destination: string;
+  days: ItineraryDay[];
+  createdAt: string;
+};
+
+export type ItineraryOptions = {
+  numberOfDays: number;
+  startTime: string;
+  travelPace: TravelPace;
+};
