@@ -1,5 +1,5 @@
-import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import React, { useRef } from 'react';
+import { Animated, Pressable, StyleSheet, Text } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { router, usePathname } from 'expo-router';
 import { colours, radius, shadow, spacing } from '../styles/theme';
@@ -9,21 +9,30 @@ const tabs = [
   { href: '/saved', label: 'Saved', icon: 'heart', idleIcon: 'heart-outline', activePaths: ['/saved'] },
   { href: '/itinerary', label: 'Itinerary', icon: 'map', idleIcon: 'map-outline', activePaths: ['/itinerary'] },
   { href: '/premium', label: 'Premium', icon: 'diamond', idleIcon: 'diamond-outline', activePaths: ['/premium'] },
-  { href: '/profile', label: 'Profile', icon: 'person', idleIcon: 'person-outline', activePaths: ['/profile'] },
+  { href: '/profile', label: 'Profile', icon: 'person', idleIcon: 'person-outline', activePaths: ['/profile', '/settings'] },
 ] as const;
 
 export function BottomTabBar() {
   const pathname = usePathname();
+  const scale = useRef(new Animated.Value(1)).current;
+
+  const navigate = (href: typeof tabs[number]['href']) => {
+    Animated.sequence([
+      Animated.timing(scale, { toValue: 0.96, duration: 80, useNativeDriver: true }),
+      Animated.spring(scale, { toValue: 1, friction: 5, tension: 140, useNativeDriver: true }),
+    ]).start();
+    router.replace(href);
+  };
 
   return (
-    <View style={styles.shell}>
+    <Animated.View style={[styles.shell, { transform: [{ scale }] }]}>
       {tabs.map((tab) => {
         const active = tab.activePaths.some((path) => pathname.startsWith(path));
         return (
           <Pressable
             accessibilityRole="tab"
             key={tab.href}
-            onPress={() => router.replace(tab.href)}
+            onPress={() => navigate(tab.href)}
             style={[styles.tab, active && styles.activeTab]}
           >
             <Ionicons name={active ? tab.icon : tab.idleIcon} size={21} color={active ? colours.white : colours.muted} />
@@ -33,7 +42,7 @@ export function BottomTabBar() {
           </Pressable>
         );
       })}
-    </View>
+    </Animated.View>
   );
 }
 

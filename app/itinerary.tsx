@@ -2,395 +2,587 @@ import { Ionicons } from '@expo/vector-icons';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import { router } from 'expo-router';
-import React, { useEffect, useMemo, useState } from 'react';
-import { Alert, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { ItineraryDayCard, itineraryItemKey } from '../components/ItineraryDayCard';
+import React, { useMemo, useState } from 'react';
+import { Alert, Image, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { PrimaryButton } from '../components/PrimaryButton';
 import { ScreenContainer } from '../components/ScreenContainer';
 import { useAppData } from '../context/AppDataContext';
 import { useAuth } from '../context/AuthContext';
-import { generateItinerary, itineraryToHtml, itineraryToText } from '../lib/itineraryGenerator';
-import { TravelPace } from '../types/preferences';
+import { buildSavedItinerary, itineraryToHtml, itineraryToText } from '../lib/itineraryGenerator';
+import { fallbackTravelImage, locationLabelForAttraction, reliableAttractionImage } from '../lib/placeImages';
+import {
+  buildGoogleMapsUrl,
+  buildRouteStops,
+  routeStopLimit,
+  RouteMapStop,
+  totalRouteDistance,
+  TransportMode,
+} from '../lib/routeMap';
+import { Attraction } from '../types/attraction';
 import { colours, radius, softShadow, spacing, typography } from '../styles/theme';
 
-const paceOptions: TravelPace[] = ['relaxed', 'normal', 'packed'];
+const transportModeOptions: Array<{ value: TransportMode; label: string; icon: keyof typeof Ionicons.glyphMap }> = [
+  { value: 'driving', label: 'Driving', icon: 'car-outline' },
+  { value: 'walking', label: 'Walking', icon: 'walk-outline' },
+  { value: 'transit', label: 'Transit', icon: 'train-outline' },
+];
 
 export default function ItineraryScreen() {
   const { user } = useAuth();
-  const { savedAttractions, selectedDestination, itineraries, addItinerary } = useAppData();
-  const [numberOfDays, setNumberOfDays] = useState(2);
-  const [startTime, setStartTime] = useState('09:00');
-  const [pace, setPace] = useState<TravelPace>('normal');
-  const [error, setError] = useState('');
-  const [checkedItems, setCheckedItems] = useState<Record<string, boolean>>({});
-  const [favouritePlace, setFavouritePlace] = useState('');
-  const [favouritePromptVisible, setFavouritePromptVisible] = useState(false);
-  const [favouritePromptDismissed, setFavouritePromptDismissed] = useState(false);
-  const latestItinerary = itineraries[0];
-
-  const canGenerate = savedAttractions.length >= 2;
+  const { savedAttractions, selectedDestination } = useAppData();
+  const [transportMode, setTransportMode] = useState<TransportMode>('driving');
+  const [useOptimisedRoute, setUseOptimisedRoute] = useState(true);
   const destination = selectedDestination || 'your trip';
-
-  const helperCopy = useMemo(() => {
-    if (savedAttractions.length === 0) return 'Save a few places first, then Travio can build your itinerary.';
-    if (savedAttractions.length < 2) return 'Itinerary cannot be generated because not enough places were saved.';
-    return 'Travio will group places by day, area and activity style.';
-  }, [savedAttractions.length]);
-
-  const itineraryItems = useMemo(() => {
-    if (!latestItinerary) return [];
-
-    return latestItinerary.days.flatMap((day) =>
-      day.items.map((item) => ({
-        key: itineraryItemKey(day, item),
-        placeName: item.placeName,
-      }))
-    );
-  }, [latestItinerary]);
-
-  const completedCount = useMemo(
-    () => itineraryItems.filter((item) => checkedItems[item.key]).length,
-    [checkedItems, itineraryItems]
+  const savedItinerary = useMemo(
+    () => buildSavedItinerary(destination, savedAttractions),
+    [destination, savedAttractions]
   );
-  const allItemsChecked = itineraryItems.length > 0 && completedCount === itineraryItems.length;
+  const routeStops = useMemo(
+    () => buildRouteStops(savedAttractions, useOptimisedRoute),
+    [savedAttractions, useOptimisedRoute]
+  );
 
-  useEffect(() => {
-    setCheckedItems({});
-    setFavouritePlace('');
-    setFavouritePromptVisible(false);
-    setFavouritePromptDismissed(false);
-  }, [latestItinerary?.id]);
-
-  useEffect(() => {
-    if (allItemsChecked && !favouritePlace && !favouritePromptDismissed) {
-      setFavouritePromptVisible(true);
-    }
-
-    if (!allItemsChecked) {
-      setFavouritePromptVisible(false);
-      setFavouritePromptDismissed(false);
-    }
-  }, [allItemsChecked, favouritePlace, favouritePromptDismissed]);
-
-  const generate = async () => {
-    setError('');
-    if (!canGenerate) {
-      setError('Itinerary cannot be generated because not enough places were saved.');
-      return;
-    }
-    if (!user?.isPremium && itineraries.length >= 1) {
-      setError('Free Travio accounts can create 1 itinerary. Upgrade for unlimited itineraries.');
-      router.push('/premium');
+  const openDirections = async () => {
+    if (!routeStops.length) {
+      Alert.alert('No map pins', 'Saved places need coordinates before Travio can open a route.');
       return;
     }
 
-    const itinerary = generateItinerary(destination, savedAttractions, {
-      numberOfDays,
-      startTime,
-      travelPace: pace,
-    });
-    await addItinerary(itinerary);
-  };
-
-  const toggleItineraryItem = (key: string) => {
-    setCheckedItems((items) => ({
-      ...items,
-      [key]: !items[key],
-    }));
-  };
-
-  const chooseFavourite = (placeName: string) => {
-    setFavouritePlace(placeName);
-    setFavouritePromptVisible(false);
-    setFavouritePromptDismissed(true);
+    try {
+      await Linking.openURL(buildGoogleMapsUrl(routeStops, transportMode));
+    } catch {
+      Alert.alert('Map unavailable', 'Travio could not open Google Maps for this route.');
+    }
   };
 
   const download = async () => {
-    if (!latestItinerary) return;
+    if (!savedAttractions.length) return;
     if (!user?.isPremium) {
-      Alert.alert('Premium feature locked', 'Downloadable itineraries are included with Travio Premium.');
+      Alert.alert('Premium feature', 'Export and download are included with Travio Premium.');
       router.push('/premium');
       return;
     }
 
     try {
-      const file = await Print.printToFileAsync({ html: itineraryToHtml(latestItinerary) });
+      const file = await Print.printToFileAsync({ html: itineraryToHtml(savedItinerary) });
       const canShare = await Sharing.isAvailableAsync();
       if (canShare) {
-        await Sharing.shareAsync(file.uri, { mimeType: 'application/pdf', dialogTitle: 'Share Travio itinerary' });
+        await Sharing.shareAsync(file.uri, { mimeType: 'application/pdf', dialogTitle: 'Share Travio saved itinerary' });
       } else {
-        Alert.alert('Itinerary ready', itineraryToText(latestItinerary));
+        Alert.alert('Saved itinerary ready', itineraryToText(savedItinerary));
       }
     } catch {
-      Alert.alert('Export failed', itineraryToText(latestItinerary));
+      Alert.alert('Export failed', itineraryToText(savedItinerary));
     }
   };
 
+  const subtitle = savedAttractions.length
+    ? `${savedAttractions.length} saved places for ${destination}.`
+    : 'Save places in Discover and they will appear here automatically.';
+
   return (
-    <ScreenContainer showTabs title="Itinerary" subtitle={helperCopy}>
-      {error ? <Text style={styles.error}>{error}</Text> : null}
-      <View style={styles.form}>
-        <View style={styles.row}>
-          <Text style={styles.label}>Number of days</Text>
-          <View style={styles.stepper}>
-            <Pressable onPress={() => setNumberOfDays((value) => Math.max(1, value - 1))} style={styles.stepButton}>
-              <Ionicons name="remove" size={18} color={colours.ink} />
-            </Pressable>
-            <Text style={styles.stepValue}>{numberOfDays}</Text>
-            <Pressable onPress={() => setNumberOfDays((value) => Math.min(7, value + 1))} style={styles.stepButton}>
-              <Ionicons name="add" size={18} color={colours.ink} />
-            </Pressable>
+    <ScreenContainer showTabs title="Saved Itinerary" subtitle={subtitle}>
+      {!user?.isPremium ? (
+        <View style={styles.limitCard}>
+          <View style={styles.limitIcon}>
+            <Ionicons name="map-outline" size={21} color={colours.blue} />
+          </View>
+          <View style={styles.limitBody}>
+            <Text style={styles.limitTitle}>1/1 free itinerary</Text>
+            <Text style={styles.limitCopy}>Save as many places as you like inside this itinerary.</Text>
           </View>
         </View>
-        <View style={styles.row}>
-          <Text style={styles.label}>Start time</Text>
-          <TextInput value={startTime} onChangeText={setStartTime} style={styles.timeInput} placeholder="09:00" />
-        </View>
-        <View style={styles.paceRow}>
-          {paceOptions.map((option) => {
-            const active = pace === option;
-            return (
-              <Pressable key={option} onPress={() => setPace(option)} style={[styles.paceChip, active && styles.activePace]}>
-                <Text style={[styles.paceText, active && styles.activePaceText]}>{option}</Text>
-              </Pressable>
-            );
-          })}
-        </View>
-        <PrimaryButton
-          title="Generate Itinerary"
-          onPress={generate}
-          disabled={!canGenerate}
-          icon={<Ionicons name="sparkles-outline" size={18} color={colours.white} />}
-        />
-      </View>
+      ) : null}
 
-      {latestItinerary ? (
-        <>
-          <View style={styles.progressCard}>
-            <View style={styles.progressHeader}>
-              <View>
-                <Text style={styles.progressTitle}>Trip checklist</Text>
-                <Text style={styles.progressCopy}>
-                  {completedCount} of {itineraryItems.length} stops ticked off
-                </Text>
-              </View>
-              <View style={[styles.progressIcon, allItemsChecked && styles.progressDone]}>
-                <Ionicons name={allItemsChecked ? 'checkmark' : 'list-outline'} size={22} color={allItemsChecked ? colours.white : colours.blue} />
-              </View>
-            </View>
-            {favouritePlace ? (
-              <Text style={styles.favouriteText}>Favourite thing: {favouritePlace}</Text>
-            ) : allItemsChecked ? (
-              <Pressable onPress={() => setFavouritePromptVisible(true)} style={styles.favouriteButton}>
-                <Ionicons name="star-outline" size={17} color={colours.blue} />
-                <Text style={styles.favouriteButtonText}>Choose favourite thing</Text>
-              </Pressable>
-            ) : null}
-          </View>
-
-          {latestItinerary.days.map((day) => (
-            <ItineraryDayCard
-              checkedItems={checkedItems}
-              key={day.dayNumber}
-              onToggleItem={toggleItineraryItem}
-              day={day}
-            />
-          ))}
-          <View style={styles.exportCard}>
-            <View style={styles.exportIcon}>
-              <Ionicons name="document-text-outline" size={22} color={colours.blue} />
-            </View>
-            <View style={styles.exportBody}>
-              <Text style={styles.exportTitle}>Export polished trip PDF</Text>
-              <Text style={styles.exportCopy}>Premium members can share or save the generated itinerary.</Text>
-            </View>
-          </View>
-          <PrimaryButton title="Download Itinerary" onPress={download} icon={<Ionicons name="download-outline" size={18} color={colours.white} />} />
-
-          <Modal
-            animationType="fade"
-            transparent
-            visible={favouritePromptVisible}
-            onRequestClose={() => {
-              setFavouritePromptVisible(false);
-              setFavouritePromptDismissed(true);
-            }}
-          >
-            <View style={styles.modalBackdrop}>
-              <View style={styles.modalCard}>
-                <Text style={styles.modalKicker}>Trip complete</Text>
-                <Text style={styles.modalTitle}>What was your favourite thing?</Text>
-                <Text style={styles.modalCopy}>Pick the stop you liked most from this itinerary.</Text>
-                <ScrollView style={styles.favouriteOptions} contentContainerStyle={styles.favouriteOptionsContent}>
-                  {itineraryItems.map((item) => (
-                    <Pressable key={item.key} onPress={() => chooseFavourite(item.placeName)} style={styles.favouriteOption}>
-                      <Ionicons name="star-outline" size={18} color={colours.blue} />
-                      <Text style={styles.favouriteOptionText}>{item.placeName}</Text>
-                    </Pressable>
-                  ))}
-                </ScrollView>
-                <Pressable
-                  onPress={() => {
-                    setFavouritePromptVisible(false);
-                    setFavouritePromptDismissed(true);
-                  }}
-                  style={styles.laterButton}
-                >
-                  <Text style={styles.laterButtonText}>Not sure yet</Text>
-                </Pressable>
-              </View>
-            </View>
-          </Modal>
-        </>
-      ) : (
+      {savedAttractions.length === 0 ? (
         <View style={styles.empty}>
           <View style={styles.emptyIcon}>
-            <Ionicons name="map-outline" size={42} color={colours.blue} />
+            <Ionicons name="heart-outline" size={42} color={colours.blue} />
           </View>
-          <Text style={styles.emptyTitle}>No itinerary yet.</Text>
-          <Text style={styles.emptyCopy}>{helperCopy}</Text>
-          {savedAttractions.length < 2 ? (
-            <PrimaryButton title="Discover Places" onPress={() => router.push('/feed')} />
-          ) : null}
+          <Text style={styles.emptyTitle}>No saved places yet.</Text>
+          <Text style={styles.emptyCopy}>Swipe right on attractions in Discover to build your saved itinerary.</Text>
+          <PrimaryButton title="Discover Places" onPress={() => router.push('/feed')} />
         </View>
+      ) : (
+        <>
+          <View style={styles.summaryCard}>
+            <View>
+              <Text style={styles.summaryLabel}>Saved Itinerary</Text>
+              <Text style={styles.summaryTitle}>{destination}</Text>
+              <Text style={styles.summaryCopy}>
+                Based only on the places you saved. No random stops are added.
+              </Text>
+            </View>
+            <View style={styles.summaryPill}>
+              <Ionicons name="heart" size={15} color={colours.green} />
+              <Text style={styles.summaryPillText}>{savedAttractions.length} places</Text>
+            </View>
+          </View>
+
+          <RouteMapCard
+            stops={routeStops}
+            transportMode={transportMode}
+            useOptimisedRoute={useOptimisedRoute}
+            onOpenDirections={openDirections}
+            onTransportModeChange={setTransportMode}
+            onToggleRouteOrder={() => setUseOptimisedRoute((current) => !current)}
+          />
+
+          <View style={styles.placeList}>
+            {savedAttractions.map((place, index) => (
+              <ItineraryPlaceCard key={place.id} place={place} index={index} />
+            ))}
+          </View>
+
+          <View style={styles.exportCard}>
+            <View style={styles.exportIcon}>
+              <Ionicons name="download-outline" size={22} color={colours.blue} />
+            </View>
+            <View style={styles.exportBody}>
+              <Text style={styles.exportTitle}>Export saved itinerary</Text>
+              <Text style={styles.exportCopy}>
+                {user?.isPremium
+                  ? 'Download a clean PDF version of the places you saved.'
+                  : 'Premium includes export and download for sharing or offline planning.'}
+              </Text>
+            </View>
+          </View>
+          <PrimaryButton
+            title={user?.isPremium ? 'Download Itinerary' : 'Export with Premium'}
+            onPress={download}
+            icon={<Ionicons name={user?.isPremium ? 'download-outline' : 'diamond-outline'} size={18} color={colours.white} />}
+          />
+        </>
       )}
     </ScreenContainer>
   );
 }
 
+function RouteMapCard({
+  stops,
+  transportMode,
+  useOptimisedRoute,
+  onOpenDirections,
+  onTransportModeChange,
+  onToggleRouteOrder,
+}: {
+  stops: RouteMapStop[];
+  transportMode: TransportMode;
+  useOptimisedRoute: boolean;
+  onOpenDirections: () => void;
+  onTransportModeChange: (mode: TransportMode) => void;
+  onToggleRouteOrder: () => void;
+}) {
+  const routeDistance = totalRouteDistance(stops);
+  const visibleStops = stops.slice(0, 4);
+  const hiddenStopCount = Math.max(0, stops.length - visibleStops.length);
+  const stopLimit = routeStopLimit();
+  const routeDistanceLabel = stops.length > 1 ? formatRouteDistance(routeDistance) : 'Single pin';
+  const mapCopy = stops.length
+    ? `${stops.length > stopLimit ? `First ${stopLimit} pins` : `${stops.length} pins`} ready for Google Maps.`
+    : 'No pins to show yet.';
+
+  return (
+    <View style={styles.mapCard}>
+      <View style={styles.mapHeader}>
+        <View style={styles.mapIcon}>
+          <Ionicons name="map-outline" size={23} color={colours.blue} />
+        </View>
+        <View style={styles.mapHeaderBody}>
+          <Text style={styles.mapTitle}>Map saved route</Text>
+          <Text style={styles.mapCopy}>{mapCopy}</Text>
+        </View>
+      </View>
+
+      <View style={styles.mapStats}>
+        <RouteStat icon="navigate-outline" label={routeDistanceLabel} />
+        <RouteStat icon="swap-vertical-outline" label={useOptimisedRoute ? 'Optimised' : 'Saved order'} />
+      </View>
+
+      <View style={styles.transportModes}>
+        {transportModeOptions.map((option) => {
+          const selected = option.value === transportMode;
+
+          return (
+            <Pressable
+              key={option.value}
+              accessibilityRole="button"
+              accessibilityState={{ selected }}
+              onPress={() => onTransportModeChange(option.value)}
+              style={[styles.transportButton, selected && styles.transportButtonSelected]}
+            >
+              <Ionicons name={option.icon} size={17} color={selected ? colours.white : colours.blue} />
+              <Text style={[styles.transportButtonText, selected && styles.transportButtonTextSelected]}>
+                {option.label}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+
+      {visibleStops.length ? (
+        <View style={styles.routePreview}>
+          {visibleStops.map((stop) => (
+            <View key={stop.id} style={styles.routePreviewStop}>
+              <Text style={styles.routePreviewNumber}>{stop.routeStopNumber}</Text>
+              <Text style={styles.routePreviewName} numberOfLines={1}>{stop.title}</Text>
+            </View>
+          ))}
+          {hiddenStopCount ? (
+            <Text style={styles.routePreviewMore}>+{hiddenStopCount} more</Text>
+          ) : null}
+        </View>
+      ) : null}
+
+      <View style={styles.mapActions}>
+        <PrimaryButton
+          title="Open directions"
+          onPress={onOpenDirections}
+          disabled={!stops.length}
+          icon={<Ionicons name="navigate-outline" size={18} color={colours.white} />}
+        />
+        <PrimaryButton
+          title={useOptimisedRoute ? 'Use Saved Order' : 'Optimise Route'}
+          onPress={onToggleRouteOrder}
+          variant="secondary"
+          disabled={stops.length < 2}
+          icon={<Ionicons name="git-compare-outline" size={18} color={colours.ink} />}
+        />
+      </View>
+    </View>
+  );
+}
+
+function RouteStat({ icon, label }: { icon: keyof typeof Ionicons.glyphMap; label: string }) {
+  return (
+    <View style={styles.routeStat}>
+      <Ionicons name={icon} size={14} color={colours.blue} />
+      <Text style={styles.routeStatText}>{label}</Text>
+    </View>
+  );
+}
+
+function ItineraryPlaceCard({ place, index }: { place: Attraction; index: number }) {
+  const [imageFailed, setImageFailed] = useState(false);
+  const imageUrl = imageFailed ? fallbackTravelImage(place.category) : reliableAttractionImage(place);
+
+  return (
+    <View style={styles.placeCard}>
+      <Image source={{ uri: imageUrl }} onError={() => setImageFailed(true)} style={styles.placeImage} />
+      <View style={styles.placeBody}>
+        <View style={styles.placeTopRow}>
+          <Text style={styles.stopLabel}>Stop {index + 1}</Text>
+          <Text style={styles.category}>{place.category}</Text>
+        </View>
+        <Text style={styles.placeName}>{place.name}</Text>
+        <View style={styles.locationRow}>
+          <Ionicons name="location-outline" size={15} color={colours.muted} />
+          <Text style={styles.locationText}>{locationLabelForAttraction(place)}</Text>
+        </View>
+        <Text style={styles.notes}>{place.description || place.reviewSummary}</Text>
+        <View style={styles.metaRow}>
+          <Meta icon="time-outline" value={place.estimatedTime} />
+          <Meta icon="cash-outline" value={place.estimatedCost} />
+        </View>
+      </View>
+    </View>
+  );
+}
+
+function Meta({ icon, value }: { icon: keyof typeof Ionicons.glyphMap; value: string }) {
+  return (
+    <View style={styles.metaPill}>
+      <Ionicons name={icon} size={13} color={colours.blue} />
+      <Text style={styles.metaText} numberOfLines={1}>{value}</Text>
+    </View>
+  );
+}
+
+function formatRouteDistance(distanceKm: number) {
+  if (!Number.isFinite(distanceKm) || distanceKm <= 0) {
+    return 'Single pin';
+  }
+
+  if (distanceKm < 1) {
+    return `${Math.round(distanceKm * 1000)} m`;
+  }
+
+  return `${Math.round(distanceKm)} km`;
+}
+
 const styles = StyleSheet.create({
-  form: {
-    borderRadius: radius.xl,
-    backgroundColor: colours.white,
+  limitCard: {
+    borderRadius: radius.lg,
+    backgroundColor: colours.blueSoft,
     borderWidth: 1,
     borderColor: colours.line,
     padding: spacing.lg,
-    gap: spacing.lg,
-    ...softShadow,
-  },
-  row: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
     gap: spacing.md,
-  },
-  label: {
-    color: colours.ink,
-    fontWeight: '900',
-  },
-  stepper: {
-    flexDirection: 'row',
     alignItems: 'center',
-    borderRadius: radius.md,
-    backgroundColor: colours.cream,
-    overflow: 'hidden',
   },
-  stepButton: {
-    width: 42,
-    height: 42,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  stepValue: {
-    minWidth: 38,
-    textAlign: 'center',
-    color: colours.ink,
-    fontWeight: '900',
-  },
-  timeInput: {
-    minWidth: 94,
-    minHeight: 42,
-    borderRadius: radius.md,
-    backgroundColor: colours.cream,
-    paddingHorizontal: spacing.md,
-    color: colours.ink,
-    fontWeight: '800',
-  },
-  paceRow: {
-    flexDirection: 'row',
-    gap: spacing.sm,
-  },
-  paceChip: {
-    flex: 1,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colours.line,
-    alignItems: 'center',
-    paddingVertical: spacing.sm,
-  },
-  activePace: {
-    backgroundColor: colours.ink,
-    borderColor: colours.ink,
-  },
-  paceText: {
-    color: colours.muted,
-    fontWeight: '900',
-    textTransform: 'capitalize',
-  },
-  activePaceText: {
-    color: colours.white,
-  },
-  error: {
-    color: colours.coral,
-    backgroundColor: '#FFF3F1',
-    borderRadius: radius.md,
-    padding: spacing.md,
-    fontWeight: '800',
-  },
-  progressCard: {
-    borderRadius: radius.xl,
-    backgroundColor: colours.white,
-    borderWidth: 1,
-    borderColor: colours.line,
-    padding: spacing.lg,
-    gap: spacing.md,
-    ...softShadow,
-  },
-  progressHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    gap: spacing.md,
-  },
-  progressTitle: {
-    color: colours.ink,
-    fontSize: 18,
-    fontWeight: '900',
-  },
-  progressCopy: {
-    color: colours.muted,
-    fontWeight: '700',
-    marginTop: 3,
-  },
-  progressIcon: {
+  limitIcon: {
     width: 46,
     height: 46,
     borderRadius: 23,
+    backgroundColor: colours.white,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  limitBody: {
+    flex: 1,
+    gap: 2,
+  },
+  limitTitle: {
+    color: colours.blue,
+    fontSize: 17,
+    fontWeight: '900',
+  },
+  limitCopy: {
+    color: colours.inkSoft,
+    lineHeight: 19,
+    fontWeight: '700',
+  },
+  summaryCard: {
+    borderRadius: radius.xl,
+    backgroundColor: colours.ink,
+    padding: spacing.xl,
+    gap: spacing.md,
+    ...softShadow,
+  },
+  summaryLabel: {
+    color: 'rgba(255,255,255,0.68)',
+    fontSize: 12,
+    fontWeight: '900',
+    textTransform: 'uppercase',
+  },
+  summaryTitle: {
+    ...typography.h1,
+    color: colours.white,
+    marginTop: 3,
+  },
+  summaryCopy: {
+    color: 'rgba(255,255,255,0.76)',
+    fontWeight: '700',
+    lineHeight: 20,
+    marginTop: spacing.xs,
+  },
+  summaryPill: {
+    alignSelf: 'flex-start',
+    borderRadius: radius.pill,
+    backgroundColor: colours.greenSoft,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+  },
+  summaryPillText: {
+    color: colours.green,
+    fontWeight: '900',
+  },
+  mapCard: {
+    borderRadius: radius.xl,
+    backgroundColor: colours.white,
+    borderWidth: 1,
+    borderColor: colours.line,
+    padding: spacing.lg,
+    gap: spacing.md,
+    ...softShadow,
+  },
+  mapHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+  },
+  mapIcon: {
+    width: 50,
+    height: 50,
+    borderRadius: 25,
     backgroundColor: colours.blueSoft,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  progressDone: {
-    backgroundColor: colours.green,
+  mapHeaderBody: {
+    flex: 1,
+    gap: spacing.xs,
   },
-  favouriteText: {
-    color: colours.green,
-    backgroundColor: '#ECFFF8',
-    borderRadius: radius.md,
-    padding: spacing.md,
+  mapTitle: {
+    color: colours.ink,
+    fontSize: 18,
     fontWeight: '900',
   },
-  favouriteButton: {
-    minHeight: 44,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colours.line,
-    backgroundColor: colours.cream,
+  mapCopy: {
+    color: colours.muted,
+    lineHeight: 19,
+    fontWeight: '700',
+  },
+  mapStats: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.xs,
+  },
+  routeStat: {
+    borderRadius: radius.pill,
+    backgroundColor: colours.blueSoft,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
     gap: spacing.xs,
-    paddingHorizontal: spacing.md,
+  },
+  routeStatText: {
+    color: colours.blue,
+    fontSize: 12,
+    fontWeight: '900',
+  },
+  transportModes: {
+    flexDirection: 'row',
+    gap: spacing.xs,
+  },
+  transportButton: {
+    flex: 1,
+    minHeight: 48,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colours.line,
+    backgroundColor: colours.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: spacing.xs,
+    gap: 2,
+  },
+  transportButtonSelected: {
+    borderColor: colours.blue,
+    backgroundColor: colours.blue,
+  },
+  transportButtonText: {
+    color: colours.blue,
+    fontSize: 11,
+    fontWeight: '900',
+  },
+  transportButtonTextSelected: {
+    color: colours.white,
+  },
+  routePreview: {
+    borderTopWidth: 1,
+    borderBottomWidth: 1,
+    borderColor: colours.line,
+    paddingVertical: spacing.sm,
+    gap: spacing.xs,
+  },
+  routePreviewStop: {
+    minHeight: 30,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  routePreviewNumber: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: colours.coral,
+    color: colours.white,
+    textAlign: 'center',
+    lineHeight: 24,
+    fontSize: 12,
+    fontWeight: '900',
+  },
+  routePreviewName: {
+    flex: 1,
+    color: colours.ink,
+    fontWeight: '800',
+  },
+  routePreviewMore: {
+    color: colours.muted,
+    fontSize: 12,
+    fontWeight: '900',
+  },
+  mapActions: {
+    gap: spacing.sm,
+  },
+  placeList: {
+    gap: spacing.md,
+  },
+  placeCard: {
+    borderRadius: radius.xl,
+    backgroundColor: colours.white,
+    borderWidth: 1,
+    borderColor: colours.line,
+    overflow: 'hidden',
+    ...softShadow,
+  },
+  placeImage: {
+    width: '100%',
+    height: 190,
+    backgroundColor: colours.line,
+  },
+  placeBody: {
+    padding: spacing.lg,
+    gap: spacing.sm,
+  },
+  placeTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+  },
+  stopLabel: {
+    color: colours.blue,
+    fontSize: 12,
+    fontWeight: '900',
+    textTransform: 'uppercase',
+  },
+  category: {
+    overflow: 'hidden',
+    borderRadius: radius.pill,
+    backgroundColor: colours.cream,
+    color: colours.ink,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs,
+    fontSize: 12,
+    fontWeight: '900',
+  },
+  placeName: {
+    color: colours.ink,
+    fontSize: 21,
+    lineHeight: 26,
+    fontWeight: '900',
+  },
+  locationRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+  },
+  locationText: {
+    flex: 1,
+    color: colours.muted,
+    fontWeight: '800',
+  },
+  notes: {
+    color: colours.inkSoft,
+    lineHeight: 20,
+    fontWeight: '700',
+  },
+  metaRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.xs,
+  },
+  metaPill: {
+    maxWidth: '100%',
+    borderRadius: radius.pill,
+    backgroundColor: colours.blueSoft,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  metaText: {
+    color: colours.blue,
+    fontSize: 11,
+    fontWeight: '900',
   },
   exportCard: {
     borderRadius: radius.xl,
@@ -425,74 +617,10 @@ const styles = StyleSheet.create({
     lineHeight: 19,
     fontWeight: '700',
   },
-  favouriteButtonText: {
-    color: colours.blue,
-    fontWeight: '900',
-  },
-  modalBackdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(18,18,18,0.42)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: spacing.xl,
-  },
-  modalCard: {
-    width: '100%',
-    maxWidth: 430,
-    borderRadius: radius.lg,
-    backgroundColor: colours.white,
-    padding: spacing.xl,
-    gap: spacing.md,
-  },
-  modalKicker: {
-    color: colours.green,
-    fontSize: 12,
-    fontWeight: '900',
-    textTransform: 'uppercase',
-  },
-  modalTitle: {
-    ...typography.h2,
-    color: colours.ink,
-  },
-  modalCopy: {
-    ...typography.body,
-    color: colours.muted,
-  },
-  favouriteOptions: {
-    maxHeight: 280,
-  },
-  favouriteOptionsContent: {
-    gap: spacing.sm,
-  },
-  favouriteOption: {
-    minHeight: 48,
-    borderRadius: radius.md,
-    backgroundColor: colours.cream,
-    borderWidth: 1,
-    borderColor: colours.line,
-    paddingHorizontal: spacing.md,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-  },
-  favouriteOptionText: {
-    flex: 1,
-    color: colours.ink,
-    fontWeight: '900',
-  },
-  laterButton: {
-    alignSelf: 'center',
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.sm,
-  },
-  laterButtonText: {
-    color: colours.muted,
-    fontWeight: '900',
-  },
   empty: {
     alignItems: 'center',
     justifyContent: 'center',
-    minHeight: 300,
+    minHeight: 360,
     borderRadius: radius.xl,
     backgroundColor: colours.white,
     borderWidth: 1,
@@ -512,6 +640,7 @@ const styles = StyleSheet.create({
   emptyTitle: {
     ...typography.h2,
     color: colours.ink,
+    textAlign: 'center',
   },
   emptyCopy: {
     ...typography.body,

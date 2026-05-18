@@ -49,6 +49,15 @@ function parseJson<T>(raw: string | null, fallback: T): T {
   }
 }
 
+function dedupeAttractions(attractions: Attraction[]) {
+  const seen = new Set<string>();
+  return attractions.filter((attraction) => {
+    if (seen.has(attraction.id)) return false;
+    seen.add(attraction.id);
+    return true;
+  });
+}
+
 async function saveJsonState(key: string, value: unknown) {
   await AsyncStorage.setItem(key, JSON.stringify(value));
   void saveRemoteState(key, value);
@@ -103,7 +112,7 @@ export async function clearSession() {
 }
 
 export async function saveAttraction(attraction: Attraction) {
-  const saved = await getSavedAttractions();
+  const saved = dedupeAttractions(await getSavedAttractions());
   const next = saved.some((item) => item.id === attraction.id) ? saved : [...saved, attraction];
   await saveJsonState(SAVED_ATTRACTIONS_KEY, next);
   return next;
@@ -116,7 +125,7 @@ export async function removeSavedAttraction(id: string) {
 }
 
 export async function getSavedAttractions() {
-  return getJsonState<Attraction[]>(SAVED_ATTRACTIONS_KEY, []);
+  return dedupeAttractions(await getJsonState<Attraction[]>(SAVED_ATTRACTIONS_KEY, []));
 }
 
 export async function clearSavedAttractions() {

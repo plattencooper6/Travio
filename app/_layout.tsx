@@ -8,7 +8,7 @@ import { AuthProvider, useAuth } from '../context/AuthContext';
 import { AppDataProvider } from '../context/AppDataContext';
 import { colours } from '../styles/theme';
 
-const protectedRoutes = ['destination', 'feed', 'saved', 'itinerary', 'premium', 'profile'];
+const protectedRoutes = ['destination', 'feed', 'saved', 'itinerary', 'premium', 'profile', 'settings'];
 const signedOutRoutes = ['index', 'onboarding', 'login', 'signup'];
 
 function RootNavigator() {

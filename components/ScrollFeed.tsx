@@ -2,7 +2,9 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ActivityIndicator,
   FlatList,
+  Image,
   ImageBackground,
   NativeScrollEvent,
   NativeSyntheticEvent,
@@ -25,6 +27,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { Attraction } from '../types/attraction';
 import { colours, radius, spacing, typography } from '../styles/theme';
+import { fallbackTravelImage, locationLabelForAttraction, reliableAttractionImage } from '../lib/placeImages';
 import { RecommendationLabel } from './RecommendationLabel';
 
 type ScrollFeedProps = {
@@ -33,82 +36,85 @@ type ScrollFeedProps = {
   onSave: (attraction: Attraction) => boolean | void | Promise<boolean | void | unknown>;
   onSkip: (attraction: Attraction) => void | Promise<unknown>;
   onView?: (attraction: Attraction) => void | Promise<unknown>;
+  onLoadMore?: () => void | Promise<unknown>;
+  isLoadingMore?: boolean;
 };
 
 type Decision = 'like' | 'dislike';
-
-type TutorialPlace = {
-  id: string;
-  name: string;
-  category: string;
-  description: string;
-  imageUrl: string;
-  prompt: string;
-};
+type PageDirection = 1 | -1;
 
 type FeedItem =
-  | ({ kind: 'tutorial' } & TutorialPlace)
   | { kind: 'place'; id: string; attraction: Attraction }
-  | { kind: 'end'; id: string };
+  | { kind: 'loading'; id: string };
 
-const TAB_BAR_SPACE = 106;
+const TAB_BAR_SPACE = 116;
 const HORIZONTAL_DECISION_DISTANCE = 118;
 const HORIZONTAL_DECISION_VELOCITY = 900;
+const VERTICAL_PAGE_DISTANCE = 86;
+const VERTICAL_PAGE_VELOCITY = 760;
+const LOAD_MORE_THRESHOLD = 10;
+const IMAGE_PRELOAD_AHEAD = 10;
 
-const tutorialPlaces: TutorialPlace[] = [
-  {
-    id: 'cloudspire-market',
-    name: 'Cloudspire Market',
-    category: 'Tutorial',
-    description: 'A floating bazaar where every doorway opens onto a different kind of trip.',
-    prompt: 'Swipe right if this looks good. Swipe left if it is not your thing.',
-    imageUrl: 'https://picsum.photos/seed/travio-cloudspire-market/1000/1400',
-  },
-  {
-    id: 'moonwell-terrace',
-    name: 'Moonwell Terrace',
-    category: 'Tutorial',
-    description: 'A silver lookout above quiet gardens, night cafes and impossible stairways.',
-    prompt: 'Swipe vertically to move one full-screen place at a time.',
-    imageUrl: 'https://picsum.photos/seed/travio-moonwell-terrace/1000/1400',
-  },
-  {
-    id: 'sunken-lantern-library',
-    name: 'Sunken Lantern Library',
-    category: 'Tutorial',
-    description: 'A glowing archive under the tide, built for slow exploring and hidden corners.',
-    prompt: 'Real places for your destination start after these practice stops.',
-    imageUrl: 'https://picsum.photos/seed/travio-sunken-lantern-library/1000/1400',
-  },
-];
+function mergeUniqueAttractions(current: Attraction[], incoming: Attraction[]) {
+  const incomingById = new Map(incoming.map((item) => [item.id, item]));
+  const seen = new Set(current.map((item) => item.id));
+  const updated = current.map((item) => {
+    const incomingItem = incomingById.get(item.id);
+    return incomingItem ? { ...item, ...incomingItem } : item;
+  });
+  const additions = incoming.filter((item) => {
+    if (seen.has(item.id)) return false;
+    seen.add(item.id);
+    return true;
+  });
 
-export function ScrollFeed({ attractions, destination, onSave, onSkip, onView }: ScrollFeedProps) {
+  return additions.length ? [...updated, ...additions] : updated;
+}
+
+export function ScrollFeed({
+  attractions,
+  destination,
+  onSave,
+  onSkip,
+  onView,
+  onLoadMore,
+  isLoadingMore = false,
+}: ScrollFeedProps) {
   const { height } = useWindowDimensions();
-  const pageHeight = Math.max(height - TAB_BAR_SPACE, 480);
+  const pageHeight = Math.max(height, 560);
   const listRef = useRef<FlatList<FeedItem>>(null);
   const viewedIds = useRef(new Set<string>());
+  const [renderedAttractions, setRenderedAttractions] = useState(attractions);
+  const [activeIndex, setActiveIndex] = useState(0);
   const [feedback, setFeedback] = useState<{ label: string; decision: Decision } | null>(null);
-
-  const items = useMemo<FeedItem[]>(
-    () => [
-      ...tutorialPlaces.map((place) => ({ ...place, kind: 'tutorial' as const })),
-      ...attractions.map((attraction) => ({ kind: 'place' as const, id: attraction.id, attraction })),
-      { kind: 'end', id: 'feed-end' },
-    ],
-    [attractions]
-  );
 
   useEffect(() => {
     viewedIds.current.clear();
+    setActiveIndex(0);
+    setRenderedAttractions([]);
     listRef.current?.scrollToOffset({ offset: 0, animated: false });
   }, [destination]);
 
-  const jumpToNext = useCallback(
+  useEffect(() => {
+    setRenderedAttractions((current) => mergeUniqueAttractions(current, attractions));
+  }, [attractions]);
+
+  const items = useMemo<FeedItem[]>(
+    () => [
+      ...renderedAttractions.map((attraction) => ({ kind: 'place' as const, id: attraction.id, attraction })),
+      ...(isLoadingMore ? [{ kind: 'loading' as const, id: 'loading-more-places' }] : []),
+    ],
+    [isLoadingMore, renderedAttractions]
+  );
+
+  const requestMoreIfNeeded = useCallback(
     (index: number) => {
-      const nextIndex = Math.min(index + 1, items.length - 1);
-      listRef.current?.scrollToIndex({ index: nextIndex, animated: true });
+      if (!onLoadMore || isLoadingMore) return;
+      if (renderedAttractions.length - index <= LOAD_MORE_THRESHOLD) {
+        void onLoadMore();
+      }
     },
-    [items.length]
+    [isLoadingMore, onLoadMore, renderedAttractions.length]
   );
 
   const recordVisibleItem = useCallback(
@@ -121,31 +127,58 @@ export function ScrollFeed({ attractions, destination, onSave, onSkip, onView }:
     [items, onView]
   );
 
+  useEffect(() => {
+    recordVisibleItem(activeIndex);
+    requestMoreIfNeeded(activeIndex);
+  }, [activeIndex, recordVisibleItem, requestMoreIfNeeded]);
+
+  useEffect(() => {
+    renderedAttractions
+      .slice(activeIndex, activeIndex + IMAGE_PRELOAD_AHEAD)
+      .forEach((attraction) => {
+        void Image.prefetch(reliableAttractionImage(attraction));
+        void Image.prefetch(fallbackTravelImage(attraction.category));
+      });
+  }, [activeIndex, renderedAttractions]);
+
+  const jumpToIndex = useCallback(
+    (index: number) => {
+      const nextIndex = Math.max(0, Math.min(index, Math.max(items.length - 1, 0)));
+      setActiveIndex(nextIndex);
+      listRef.current?.scrollToIndex({ index: nextIndex, animated: true });
+    },
+    [items.length]
+  );
+
+  const jumpToNext = useCallback((index: number) => {
+    jumpToIndex(index + 1);
+  }, [jumpToIndex]);
+
+  const changePage = useCallback((index: number, direction: PageDirection) => {
+    jumpToIndex(index + direction);
+  }, [jumpToIndex]);
+
   const handleDecision = useCallback(
     (index: number, decision: Decision) => {
       const item = items[index];
-      const label = decision === 'like' ? 'Saved' : 'Skipped';
-      const isPlaceDecision = item?.kind === 'place';
+      if (!item || item.kind !== 'place') return;
+      const { attraction } = item;
 
       async function applyDecision() {
         let accepted = true;
 
-        if (item?.kind === 'place') {
-          if (Platform.OS !== 'web') Vibration.vibrate(12);
-          if (decision === 'like') {
-            const result = await onSave(item.attraction);
-            accepted = result !== false;
-          } else {
-            await onSkip(item.attraction);
-          }
+        if (Platform.OS !== 'web') Vibration.vibrate(12);
+        if (decision === 'like') {
+          const result = await onSave(attraction);
+          accepted = result !== false;
+        } else {
+          await onSkip(attraction);
         }
 
-        setFeedback({ label: accepted ? label : 'Save limit reached', decision });
+        setFeedback({ label: accepted ? (decision === 'like' ? 'Saved' : 'Skipped') : 'Not saved', decision });
         setTimeout(() => setFeedback(null), 760);
 
-        if (accepted && !isPlaceDecision) {
-          jumpToNext(index);
-        }
+        if (accepted) jumpToNext(index);
       }
 
       void applyDecision();
@@ -156,11 +189,19 @@ export function ScrollFeed({ attractions, destination, onSave, onSkip, onView }:
   const handleMomentumEnd = useCallback(
     (event: NativeSyntheticEvent<NativeScrollEvent>) => {
       const index = Math.round(event.nativeEvent.contentOffset.y / pageHeight);
-      const nextIndex = Math.max(0, Math.min(index, items.length - 1));
-      recordVisibleItem(nextIndex);
+      setActiveIndex(Math.max(0, Math.min(index, Math.max(items.length - 1, 0))));
     },
-    [items.length, pageHeight, recordVisibleItem]
+    [items.length, pageHeight]
   );
+
+  if (!items.length) {
+    return (
+      <View style={styles.empty}>
+        <ActivityIndicator color={colours.ink} />
+        <Text style={styles.emptyTitle}>Loading places...</Text>
+      </View>
+    );
+  }
 
   return (
     <View style={styles.shell}>
@@ -172,10 +213,11 @@ export function ScrollFeed({ attractions, destination, onSave, onSkip, onView }:
           <FeedPage
             item={item}
             destination={destination}
+            isActive={activeIndex === index}
             pageHeight={pageHeight}
             pageIndex={index}
-            totalPlaces={attractions.length}
             onDecision={handleDecision}
+            onAdvance={changePage}
           />
         )}
         getItemLayout={(_, index) => ({ length: pageHeight, offset: pageHeight * index, index })}
@@ -187,6 +229,9 @@ export function ScrollFeed({ attractions, destination, onSave, onSkip, onView }:
         showsVerticalScrollIndicator={false}
         onMomentumScrollEnd={handleMomentumEnd}
         onScrollEndDrag={handleMomentumEnd}
+        onScrollToIndexFailed={(info) => {
+          listRef.current?.scrollToOffset({ offset: info.averageItemLength * info.index, animated: true });
+        }}
       />
 
       {feedback ? (
@@ -202,23 +247,32 @@ export function ScrollFeed({ attractions, destination, onSave, onSkip, onView }:
 function FeedPage({
   item,
   destination,
+  isActive,
   pageHeight,
   pageIndex,
-  totalPlaces,
   onDecision,
+  onAdvance,
 }: {
   item: FeedItem;
   destination: string;
+  isActive: boolean;
   pageHeight: number;
   pageIndex: number;
-  totalPlaces: number;
   onDecision: (index: number, decision: Decision) => void;
+  onAdvance: (index: number, direction: PageDirection) => void;
 }) {
   const { width } = useWindowDimensions();
   const translateX = useSharedValue(0);
+  const [imageFailed, setImageFailed] = useState(false);
+
+  useEffect(() => {
+    setImageFailed(false);
+  }, [item.id]);
 
   const decide = useCallback(
     (decision: Decision) => {
+      if (item.kind !== 'place') return;
+
       const direction = decision === 'like' ? 1 : -1;
       translateX.value = withTiming(direction * (width + 120), { duration: 180 }, (finished) => {
         if (finished) {
@@ -227,12 +281,11 @@ function FeedPage({
         }
       });
     },
-    [onDecision, pageIndex, translateX, width]
+    [item.kind, onDecision, pageIndex, translateX, width]
   );
 
-  const gesture = useMemo(
-    () =>
-      Gesture.Pan()
+  const gesture = useMemo(() => {
+    const horizontalGesture = Gesture.Pan()
         .activeOffsetX([-16, 16])
         .failOffsetY([-24, 24])
         .onUpdate((event) => {
@@ -250,9 +303,24 @@ function FeedPage({
           }
 
           translateX.value = withSpring(0);
-        }),
-    [decide, translateX]
-  );
+        });
+
+    const verticalGesture = Gesture.Pan()
+      .activeOffsetY([-18, 18])
+      .failOffsetX([-64, 64])
+      .onEnd((event) => {
+        if (event.translationY < -VERTICAL_PAGE_DISTANCE || event.velocityY < -VERTICAL_PAGE_VELOCITY) {
+          runOnJS(onAdvance)(pageIndex, 1);
+          return;
+        }
+
+        if (event.translationY > VERTICAL_PAGE_DISTANCE || event.velocityY > VERTICAL_PAGE_VELOCITY) {
+          runOnJS(onAdvance)(pageIndex, -1);
+        }
+      });
+
+    return Gesture.Exclusive(horizontalGesture, verticalGesture);
+  }, [decide, onAdvance, pageIndex, translateX]);
 
   const pageStyle = useAnimatedStyle(() => ({
     transform: [
@@ -271,28 +339,32 @@ function FeedPage({
     transform: [{ scale: interpolate(translateX.value, [-130, -28], [1, 0.84], Extrapolation.CLAMP) }],
   }));
 
-  if (item.kind === 'end') {
-    return <EndPage pageHeight={pageHeight} destination={destination} />;
+  if (item.kind === 'loading') {
+    return <LoadingPage pageHeight={pageHeight} destination={destination} />;
   }
 
-  const imageUrl = item.kind === 'place' ? item.attraction.imageUrl : item.imageUrl;
+  const fallbackImage = fallbackTravelImage(item.attraction.category);
+  const imageUrl = imageFailed ? fallbackImage : reliableAttractionImage(item.attraction);
+  const locationLabel = locationLabelForAttraction(item.attraction, destination);
 
   return (
     <GestureDetector gesture={gesture}>
       <Animated.View style={[styles.page, { height: pageHeight }, pageStyle]}>
-        <ImageBackground source={{ uri: imageUrl }} resizeMode="cover" style={styles.image}>
-          <LinearGradient colors={['rgba(0,0,0,0.28)', 'rgba(0,0,0,0.06)', 'rgba(0,0,0,0.86)']} style={styles.gradient} />
+        <ImageBackground
+          source={{ uri: imageUrl }}
+          onError={() => setImageFailed(true)}
+          resizeMode="cover"
+          style={styles.image}
+        >
+          <LinearGradient colors={['rgba(0,0,0,0.3)', 'rgba(0,0,0,0.06)', 'rgba(0,0,0,0.88)']} style={styles.gradient} />
 
           <View style={styles.topRow}>
             <View style={styles.destinationChip}>
               <Ionicons name="location-outline" size={15} color={colours.white} />
               <Text style={styles.destinationText} numberOfLines={1}>
-                {item.kind === 'place' ? destination : 'Practice trip'}
+                {locationLabel}
               </Text>
             </View>
-            <Text style={styles.pageCount}>
-              {Math.min(pageIndex + 1, tutorialPlaces.length + totalPlaces)} / {tutorialPlaces.length + totalPlaces}
-            </Text>
           </View>
 
           <Animated.View style={[styles.decisionBadge, styles.likeBadge, likeBadgeStyle]}>
@@ -304,65 +376,75 @@ function FeedPage({
             <Text style={styles.badgeText}>Pass</Text>
           </Animated.View>
 
-          {item.kind === 'place' ? (
-            <PlaceBody attraction={item.attraction} />
-          ) : (
-            <TutorialBody place={item} />
-          )}
+          <PlaceBody attraction={item.attraction} destination={destination} isActive={isActive} />
         </ImageBackground>
       </Animated.View>
     </GestureDetector>
   );
 }
 
-function TutorialBody({ place }: { place: TutorialPlace }) {
+function PlaceBody({
+  attraction,
+  destination,
+  isActive,
+}: {
+  attraction: Attraction;
+  destination: string;
+  isActive: boolean;
+}) {
+  const [detailsVisible, setDetailsVisible] = useState(false);
+  const sourceLabel = attraction.source === 'tripadvisor' ? 'Tripadvisor' : 'Travel idea';
+  const locationLabel = locationLabelForAttraction(attraction, destination);
+
+  useEffect(() => {
+    setDetailsVisible(false);
+    if (!isActive) return undefined;
+
+    const timer = setTimeout(() => setDetailsVisible(true), 5000);
+    return () => clearTimeout(timer);
+  }, [attraction.id, isActive]);
+
   return (
     <View style={styles.bottomPanel}>
-      <Text style={styles.categoryPill}>{place.category}</Text>
-      <Text style={styles.name} numberOfLines={2}>
-        {place.name}
-      </Text>
-      <Text style={styles.description} numberOfLines={3}>
-        {place.description}
-      </Text>
-      <Text style={styles.prompt}>{place.prompt}</Text>
-    </View>
-  );
-}
-
-function PlaceBody({ attraction }: { attraction: Attraction }) {
-  const sourceLabel = attraction.source === 'tripadvisor' ? 'Tripadvisor' : 'Demo place';
-
-  return (
-    <View style={styles.bottomPanel}>
-      <View style={styles.metaRow}>
-        <RecommendationLabel label={attraction.recommendationReason} />
-        <View style={styles.ratingChip}>
-          <Ionicons name="star" size={14} color="#FACC15" />
-          <Text style={styles.rating}>{attraction.rating.toFixed(1)}</Text>
-        </View>
-      </View>
-      <View style={styles.pillRow}>
-        <Text style={styles.categoryPill}>{attraction.category}</Text>
-        <Text style={[styles.sourcePill, attraction.source === 'tripadvisor' && styles.tripadvisorPill]}>
-          {sourceLabel}
-        </Text>
-      </View>
+      <Text style={styles.categoryPill}>{attraction.category}</Text>
       <Text style={styles.name} numberOfLines={2}>
         {attraction.name}
       </Text>
-      <Text style={styles.description} numberOfLines={3}>
-        {attraction.description}
-      </Text>
-      <View style={styles.detailGrid}>
-        <Detail icon="time-outline" value={attraction.estimatedTime} />
-        <Detail icon="cash-outline" value={attraction.estimatedCost} />
-        <Detail icon="location-outline" value={attraction.address} />
+      <View style={styles.essentialLocation}>
+        <Ionicons name="location-outline" size={16} color="rgba(255,255,255,0.92)" />
+        <Text style={styles.essentialLocationText} numberOfLines={1}>
+          {locationLabel}
+        </Text>
       </View>
-      {attraction.recommendationReason ? (
-        <View style={styles.reasonChip}>
-          <Ionicons name="sparkles" size={14} color={colours.white} />
-          <Text style={styles.reasonText}>{attraction.recommendationReason}</Text>
+
+      {detailsVisible ? (
+        <View style={styles.revealedDetails}>
+          <View style={styles.metaRow}>
+            <RecommendationLabel label={attraction.recommendationReason} />
+            <View style={styles.ratingChip}>
+              <Ionicons name="star" size={14} color="#FACC15" />
+              <Text style={styles.rating}>{attraction.rating.toFixed(1)}</Text>
+            </View>
+          </View>
+          <View style={styles.pillRow}>
+            <Text style={[styles.sourcePill, attraction.source === 'tripadvisor' && styles.tripadvisorPill]}>
+              {sourceLabel}
+            </Text>
+          </View>
+          <Text style={styles.description} numberOfLines={3}>
+            {attraction.description}
+          </Text>
+          <View style={styles.detailGrid}>
+            <Detail icon="time-outline" value={attraction.estimatedTime} />
+            <Detail icon="cash-outline" value={attraction.estimatedCost} />
+            <Detail icon="map-outline" value={attraction.distanceText} />
+          </View>
+          {attraction.recommendationReason ? (
+            <View style={styles.reasonChip}>
+              <Ionicons name="sparkles" size={14} color={colours.white} />
+              <Text style={styles.reasonText}>{attraction.recommendationReason}</Text>
+            </View>
+          ) : null}
         </View>
       ) : null}
     </View>
@@ -380,14 +462,11 @@ function Detail({ icon, value }: { icon: keyof typeof Ionicons.glyphMap; value: 
   );
 }
 
-function EndPage({ pageHeight, destination }: { pageHeight: number; destination: string }) {
+function LoadingPage({ pageHeight, destination }: { pageHeight: number; destination: string }) {
   return (
-    <View style={[styles.endPage, { height: pageHeight }]}>
-      <Ionicons name="checkmark-circle-outline" size={54} color={colours.green} />
-      <Text style={styles.endTitle}>You are caught up.</Text>
-      <Text style={styles.endCopy}>
-        Your liked {destination} places are waiting in Saved and can be used for the itinerary.
-      </Text>
+    <View style={[styles.loadingPage, { height: pageHeight }]}>
+      <ActivityIndicator color={colours.ink} />
+      <Text style={styles.loadingTitle}>Loading more {destination} places</Text>
     </View>
   );
 }
@@ -412,17 +491,15 @@ const styles = StyleSheet.create({
     zIndex: 2,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: spacing.md,
+    justifyContent: 'flex-start',
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.lg,
   },
   destinationChip: {
-    flex: 1,
     minHeight: 36,
-    maxWidth: 300,
+    maxWidth: 320,
     borderRadius: radius.sm,
-    backgroundColor: 'rgba(18,18,18,0.46)',
+    backgroundColor: 'rgba(18,18,18,0.5)',
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.16)',
     paddingHorizontal: spacing.md,
@@ -431,20 +508,10 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
   },
   destinationText: {
-    flex: 1,
+    flexShrink: 1,
     color: colours.white,
     fontSize: 13,
     fontWeight: '900',
-  },
-  pageCount: {
-    overflow: 'hidden',
-    borderRadius: radius.sm,
-    backgroundColor: 'rgba(18,18,18,0.46)',
-    color: colours.white,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    fontWeight: '900',
-    fontSize: 12,
   },
   decisionBadge: {
     position: 'absolute',
@@ -476,7 +543,7 @@ const styles = StyleSheet.create({
   bottomPanel: {
     zIndex: 2,
     paddingHorizontal: spacing.lg,
-    paddingBottom: spacing.xl,
+    paddingBottom: TAB_BAR_SPACE + spacing.lg,
     gap: spacing.sm,
   },
   metaRow: {
@@ -536,17 +603,25 @@ const styles = StyleSheet.create({
     ...typography.title,
     color: colours.white,
   },
+  essentialLocation: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+  },
+  essentialLocationText: {
+    flex: 1,
+    color: 'rgba(255,255,255,0.92)',
+    fontSize: 15,
+    fontWeight: '800',
+  },
+  revealedDetails: {
+    gap: spacing.sm,
+  },
   description: {
     color: 'rgba(255,255,255,0.9)',
     fontSize: 15,
     lineHeight: 21,
     fontWeight: '700',
-  },
-  prompt: {
-    color: 'rgba(255,255,255,0.82)',
-    fontSize: 13,
-    lineHeight: 18,
-    fontWeight: '800',
   },
   detailGrid: {
     gap: spacing.xs,
@@ -588,25 +663,6 @@ const styles = StyleSheet.create({
     fontSize: 18,
     fontWeight: '900',
   },
-  endPage: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: spacing.xl,
-    paddingBottom: TAB_BAR_SPACE,
-    gap: spacing.md,
-    backgroundColor: colours.cream,
-  },
-  endTitle: {
-    ...typography.h1,
-    color: colours.ink,
-    textAlign: 'center',
-  },
-  endCopy: {
-    ...typography.body,
-    color: colours.muted,
-    textAlign: 'center',
-    maxWidth: 360,
-  },
   reasonChip: {
     alignSelf: 'flex-start',
     borderRadius: radius.pill,
@@ -621,6 +677,31 @@ const styles = StyleSheet.create({
   reasonText: {
     color: colours.white,
     fontSize: 12,
+    fontWeight: '900',
+  },
+  loadingPage: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: spacing.xl,
+    paddingBottom: TAB_BAR_SPACE,
+    gap: spacing.md,
+    backgroundColor: colours.cream,
+  },
+  loadingTitle: {
+    ...typography.h2,
+    color: colours.ink,
+    textAlign: 'center',
+  },
+  empty: {
+    flex: 1,
+    minHeight: 420,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.md,
+    backgroundColor: colours.charcoal,
+  },
+  emptyTitle: {
+    color: colours.white,
     fontWeight: '900',
   },
 });

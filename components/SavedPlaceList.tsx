@@ -1,7 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
-import React from 'react';
+import React, { useState } from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Attraction } from '../types/attraction';
+import { fallbackTravelImage, locationLabelForAttraction, reliableAttractionImage } from '../lib/placeImages';
 import { colours, radius, softShadow, spacing } from '../styles/theme';
 
 type SavedPlaceListProps = {
@@ -13,28 +14,37 @@ export function SavedPlaceList({ places, onRemove }: SavedPlaceListProps) {
   return (
     <View style={styles.list}>
       {places.map((place) => (
-        <View key={place.id} style={styles.card}>
-          <Image source={{ uri: place.imageUrl }} style={styles.image} />
-          <View style={styles.body}>
-            <View style={styles.row}>
-              <Text style={styles.category}>{place.category}</Text>
-              <View style={styles.ratingPill}>
-                <Ionicons name="star" size={12} color="#FACC15" />
-                <Text style={styles.rating}>{place.rating.toFixed(1)}</Text>
-              </View>
-            </View>
-            <Text style={styles.name}>{place.name}</Text>
-            <Text style={styles.meta}>{place.address}</Text>
-            <View style={styles.metaRow}>
-              <Meta icon="time-outline" value={place.estimatedTime} />
-              <Meta icon="map-outline" value={place.source === 'tripadvisor' ? 'Tripadvisor' : 'Demo'} />
-            </View>
-          </View>
-          <Pressable onPress={() => onRemove(place)} style={styles.remove}>
-            <Ionicons name="trash-outline" size={19} color={colours.coral} />
-          </Pressable>
-        </View>
+        <SavedPlaceCard key={place.id} place={place} onRemove={onRemove} />
       ))}
+    </View>
+  );
+}
+
+function SavedPlaceCard({ place, onRemove }: { place: Attraction; onRemove: (place: Attraction) => void }) {
+  const [imageFailed, setImageFailed] = useState(false);
+  const imageUrl = imageFailed ? fallbackTravelImage(place.category) : reliableAttractionImage(place);
+
+  return (
+    <View style={styles.card}>
+      <Image source={{ uri: imageUrl }} onError={() => setImageFailed(true)} style={styles.image} />
+      <View style={styles.body}>
+        <View style={styles.row}>
+          <Text style={styles.category}>{place.category}</Text>
+          <View style={styles.ratingPill}>
+            <Ionicons name="star" size={12} color="#FACC15" />
+            <Text style={styles.rating}>{place.rating.toFixed(1)}</Text>
+          </View>
+        </View>
+        <Text style={styles.name}>{place.name}</Text>
+        <Text style={styles.meta}>{locationLabelForAttraction(place)}</Text>
+        <View style={styles.metaRow}>
+          <Meta icon="time-outline" value={place.estimatedTime} />
+          <Meta icon="map-outline" value={place.source === 'tripadvisor' ? 'Tripadvisor' : 'Travel idea'} />
+        </View>
+      </View>
+      <Pressable onPress={() => onRemove(place)} style={styles.remove}>
+        <Ionicons name="trash-outline" size={19} color={colours.coral} />
+      </Pressable>
     </View>
   );
 }

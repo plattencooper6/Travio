@@ -1,13 +1,14 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import React, { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, StyleSheet, Text, View } from 'react-native';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { DestinationSearch } from '../components/DestinationSearch';
 import { ScreenContainer } from '../components/ScreenContainer';
 import { ScrollFeed } from '../components/ScrollFeed';
 import { useAppData } from '../context/AppDataContext';
 import { useAuth } from '../context/AuthContext';
 import {
+  FEED_BATCH_SIZE,
   getAttractionsForDestination,
   getFriendTravelRecommendations,
   getInstantAttractionsForDestination,
@@ -15,7 +16,7 @@ import {
 import { rankAttractions } from '../lib/recommendationAlgorithm';
 import { Attraction } from '../types/attraction';
 import { FriendTravel } from '../types/friendTravel';
-import { colours, spacing } from '../styles/theme';
+import { colours, radius, spacing, typography } from '../styles/theme';
 
 export default function FeedScreen() {
   const { user } = useAuth();
@@ -31,28 +32,55 @@ export default function FeedScreen() {
     selectedDestination ? getInstantAttractionsForDestination(selectedDestination) : []
   );
   const [friends, setFriends] = useState<FriendTravel[]>([]);
-  const [dismissedIds, setDismissedIds] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState('');
+  const loadingMoreRef = useRef(false);
+
+  const preferenceCategories = useMemo(
+    () => [...preferences.favouriteCategories, ...preferences.preferredActivityTypes],
+    [preferences.favouriteCategories, preferences.preferredActivityTypes]
+  );
+
+  const mergeUniqueAttractions = useCallback((current: Attraction[], nextBatch: Attraction[]) => {
+    const incomingById = new Map(nextBatch.map((item) => [item.id, item]));
+    const seen = new Set(current.map((item) => item.id));
+    const updated = current.map((item) => {
+      const incoming = incomingById.get(item.id);
+      return incoming ? { ...item, ...incoming } : item;
+    });
+    const additions = nextBatch.filter((item) => {
+      if (seen.has(item.id)) return false;
+      seen.add(item.id);
+      return true;
+    });
+    return additions.length ? [...updated, ...additions] : updated;
+  }, []);
 
   useEffect(() => {
     let mounted = true;
 
     async function load() {
       if (!selectedDestination) return;
-      const instantPlaces = getInstantAttractionsForDestination(selectedDestination);
+      const instantPlaces = getInstantAttractionsForDestination(
+        selectedDestination,
+        0,
+        FEED_BATCH_SIZE,
+        preferenceCategories
+      );
       setAttractions(instantPlaces);
       setLoading(instantPlaces.length === 0);
+      setLoadingMore(false);
+      loadingMoreRef.current = false;
       setError('');
       try {
         const [places, friendData] = await Promise.all([
-          getAttractionsForDestination(selectedDestination),
+          getAttractionsForDestination(selectedDestination, 0, FEED_BATCH_SIZE, preferenceCategories),
           user?.isPremium ? getFriendTravelRecommendations() : Promise.resolve([]),
         ]);
         if (!mounted) return;
         setAttractions(places.length ? places : instantPlaces);
         setFriends(friendData);
-        setDismissedIds([]);
       } catch {
         if (mounted) setError('Failed to load places.');
       } finally {
@@ -65,44 +93,51 @@ export default function FeedScreen() {
     return () => {
       mounted = false;
     };
-  }, [selectedDestination, user?.isPremium]);
+  }, [preferenceCategories, selectedDestination, user?.isPremium]);
+
+  const loadMorePlaces = useCallback(async () => {
+    if (!selectedDestination || loadingMoreRef.current) return;
+
+    loadingMoreRef.current = true;
+    setLoadingMore(true);
+    setError('');
+
+    try {
+      const batch = await getAttractionsForDestination(
+        selectedDestination,
+        attractions.length,
+        FEED_BATCH_SIZE,
+        preferenceCategories
+      );
+      setAttractions((current) => mergeUniqueAttractions(current, batch));
+    } catch {
+      // Keep the current feed stable if an extra batch fails.
+    } finally {
+      loadingMoreRef.current = false;
+      setLoadingMore(false);
+    }
+  }, [attractions.length, mergeUniqueAttractions, preferenceCategories, selectedDestination]);
 
   const rankedAttractions = useMemo(() => {
-    const dismissed = new Set(dismissedIds);
-    const saved = new Set(savedAttractions.map((item) => item.id));
-    const available = attractions.filter((item) => !saved.has(item.id) && !dismissed.has(item.id));
     return rankAttractions({
-      attractions: available,
+      attractions,
       preferences,
       savedAttractions,
       friends,
     });
-  }, [attractions, dismissedIds, friends, preferences, savedAttractions]);
+  }, [attractions, friends, preferences, savedAttractions]);
 
   const selectDestination = async (destination: string) => {
     await setDestination(destination);
     router.replace('/feed');
   };
 
-  const dismissPlace = (attraction: Attraction) => {
-    setDismissedIds((ids) => (ids.includes(attraction.id) ? ids : [...ids, attraction.id]));
-  };
-
   const likePlace = async (attraction: Attraction) => {
-    const alreadySaved = savedAttractions.some((item) => item.id === attraction.id);
-    if (!alreadySaved && !user?.isPremium && savedAttractions.length >= 10) {
-      Alert.alert('Premium feature locked', 'Free Travio accounts can save up to 10 places.');
-      router.push('/premium');
-      return false;
-    }
-
-    dismissPlace(attraction);
     await addSavedAttraction(attraction);
     return true;
   };
 
   const passPlace = async (attraction: Attraction) => {
-    dismissPlace(attraction);
     await recordInteraction(attraction, 'skipped');
   };
 
@@ -119,7 +154,12 @@ export default function FeedScreen() {
       {loading ? (
         <View style={styles.state}>
           <ActivityIndicator color={colours.ink} />
-          <Text style={styles.stateText}>Finding relevant places...</Text>
+          <Text style={styles.stateTitle}>Finding places for {selectedDestination}</Text>
+          <Text style={styles.stateText}>Loading travel ideas, photos and recommendation signals.</Text>
+          <View style={styles.loadingPreview}>
+            <View style={styles.loadingBlock} />
+            <View style={[styles.loadingBlock, styles.loadingBlockShort]} />
+          </View>
         </View>
       ) : error ? (
         <View style={styles.state}>
@@ -133,6 +173,8 @@ export default function FeedScreen() {
           onSave={likePlace}
           onSkip={passPlace}
           onView={(attraction) => recordInteraction(attraction, 'viewed')}
+          onLoadMore={loadMorePlaces}
+          isLoadingMore={loadingMore}
         />
       )}
     </ScreenContainer>
@@ -160,5 +202,26 @@ const styles = StyleSheet.create({
     color: colours.muted,
     fontWeight: '700',
     textAlign: 'center',
+    lineHeight: 20,
+  },
+  stateTitle: {
+    ...typography.h2,
+    color: colours.ink,
+    textAlign: 'center',
+  },
+  loadingPreview: {
+    width: '100%',
+    maxWidth: 320,
+    gap: spacing.sm,
+    marginTop: spacing.md,
+  },
+  loadingBlock: {
+    height: 14,
+    borderRadius: radius.pill,
+    backgroundColor: colours.line,
+  },
+  loadingBlockShort: {
+    width: '68%',
+    alignSelf: 'center',
   },
 });
