@@ -20,8 +20,8 @@ export default function LoginScreen() {
     setAuthNotice(null);
     setLoading(true);
     try {
-      await login({ email, password });
-      router.replace('/destination');
+      const loggedInUser = await login({ email, password });
+      router.replace(loggedInUser.emailConfirmed === false ? '/confirm-email' : '/destination');
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Could not sign in.');
     } finally {

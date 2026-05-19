@@ -78,6 +78,12 @@ type TripadvisorReviewResponse = {
   }>;
 };
 
+type TripadvisorLocationBias = {
+  latitude: number;
+  longitude: number;
+  radiusKm?: number;
+};
+
 function getTripadvisorApiKey() {
   return typeof process !== 'undefined' ? process.env?.EXPO_PUBLIC_TRIPADVISOR_API_KEY?.trim() : undefined;
 }
@@ -224,14 +230,34 @@ function mapDetailsToAttraction(details: TripadvisorDetailsResponse): Partial<At
   };
 }
 
-export async function searchTripadvisorLocations(query: string, category: 'attractions' = 'attractions') {
+function removeEmptyDetails(details: Partial<Attraction>) {
+  return Object.fromEntries(
+    Object.entries(details).filter(([, value]) => value !== undefined && value !== '')
+  ) as Partial<Attraction>;
+}
+
+export async function searchTripadvisorLocations(
+  query: string,
+  category: 'attractions' = 'attractions',
+  locationBias?: TripadvisorLocationBias
+) {
   const cleanQuery = query.trim();
   if (!cleanQuery || !hasTripadvisorAccess()) return [];
 
-  const result = await getJson<TripadvisorSearchResponse>('/location/search', {
+  const params: Record<string, string> = {
     searchQuery: cleanQuery,
     category,
     language: 'en',
+  };
+
+  if (locationBias) {
+    params.latLong = `${locationBias.latitude},${locationBias.longitude}`;
+    params.radius = String(locationBias.radiusKm ?? 40);
+    params.radiusUnit = 'km';
+  }
+
+  const result = await getJson<TripadvisorSearchResponse>('/location/search', {
+    ...params,
   });
 
   return (result?.data ?? [])
@@ -246,7 +272,7 @@ export async function getTripadvisorLocationDetails(locationId: string): Promise
     currency: 'USD',
   });
 
-  return details ? mapDetailsToAttraction(details) : null;
+  return details ? removeEmptyDetails(mapDetailsToAttraction(details)) : null;
 }
 
 export async function getTripadvisorLocationPhotos(locationId: string) {

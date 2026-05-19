@@ -3,12 +3,14 @@ import { LinearGradient } from 'expo-linear-gradient';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  DeviceEventEmitter,
   FlatList,
   Image,
   ImageBackground,
   NativeScrollEvent,
   NativeSyntheticEvent,
   Platform,
+  Pressable,
   StyleSheet,
   Text,
   useWindowDimensions,
@@ -38,6 +40,7 @@ type ScrollFeedProps = {
   onView?: (attraction: Attraction) => void | Promise<unknown>;
   onLoadMore?: () => void | Promise<unknown>;
   isLoadingMore?: boolean;
+  onChangeDestination?: () => void;
 };
 
 type Decision = 'like' | 'dislike';
@@ -79,6 +82,7 @@ export function ScrollFeed({
   onView,
   onLoadMore,
   isLoadingMore = false,
+  onChangeDestination,
 }: ScrollFeedProps) {
   const { height } = useWindowDimensions();
   const pageHeight = Math.max(height, 560);
@@ -154,6 +158,14 @@ export function ScrollFeed({
     jumpToIndex(index + 1);
   }, [jumpToIndex]);
 
+  useEffect(() => {
+    const subscription = DeviceEventEmitter.addListener('travio:discover-scroll-top', () => {
+      jumpToIndex(0);
+    });
+
+    return () => subscription.remove();
+  }, [jumpToIndex]);
+
   const changePage = useCallback((index: number, direction: PageDirection) => {
     jumpToIndex(index + direction);
   }, [jumpToIndex]);
@@ -218,6 +230,7 @@ export function ScrollFeed({
             pageIndex={index}
             onDecision={handleDecision}
             onAdvance={changePage}
+            onChangeDestination={onChangeDestination}
           />
         )}
         getItemLayout={(_, index) => ({ length: pageHeight, offset: pageHeight * index, index })}
@@ -252,6 +265,7 @@ function FeedPage({
   pageIndex,
   onDecision,
   onAdvance,
+  onChangeDestination,
 }: {
   item: FeedItem;
   destination: string;
@@ -260,6 +274,7 @@ function FeedPage({
   pageIndex: number;
   onDecision: (index: number, decision: Decision) => void;
   onAdvance: (index: number, direction: PageDirection) => void;
+  onChangeDestination?: () => void;
 }) {
   const { width } = useWindowDimensions();
   const translateX = useSharedValue(0);
@@ -365,6 +380,10 @@ function FeedPage({
                 {locationLabel}
               </Text>
             </View>
+            <Pressable onPress={onChangeDestination} style={styles.searchButton}>
+              <Ionicons name="search-outline" size={15} color={colours.white} />
+              <Text style={styles.searchButtonText}>Search</Text>
+            </Pressable>
           </View>
 
           <Animated.View style={[styles.decisionBadge, styles.likeBadge, likeBadgeStyle]}>
@@ -491,9 +510,10 @@ const styles = StyleSheet.create({
     zIndex: 2,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'flex-start',
+    justifyContent: 'space-between',
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.lg,
+    gap: spacing.sm,
   },
   destinationChip: {
     minHeight: 36,
@@ -509,6 +529,22 @@ const styles = StyleSheet.create({
   },
   destinationText: {
     flexShrink: 1,
+    color: colours.white,
+    fontSize: 13,
+    fontWeight: '900',
+  },
+  searchButton: {
+    minHeight: 36,
+    borderRadius: radius.sm,
+    backgroundColor: 'rgba(18,18,18,0.5)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.16)',
+    paddingHorizontal: spacing.md,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+  },
+  searchButtonText: {
     color: colours.white,
     fontSize: 13,
     fontWeight: '900',

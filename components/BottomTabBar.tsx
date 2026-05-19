@@ -1,5 +1,5 @@
 import React, { useRef } from 'react';
-import { Animated, Pressable, StyleSheet, Text } from 'react-native';
+import { Animated, DeviceEventEmitter, Pressable, StyleSheet, Text } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { router, usePathname } from 'expo-router';
 import { colours, radius, shadow, spacing } from '../styles/theme';
@@ -21,6 +21,12 @@ export function BottomTabBar() {
       Animated.timing(scale, { toValue: 0.96, duration: 80, useNativeDriver: true }),
       Animated.spring(scale, { toValue: 1, friction: 5, tension: 140, useNativeDriver: true }),
     ]).start();
+
+    if (href === '/feed' && pathname.startsWith('/feed')) {
+      DeviceEventEmitter.emit('travio:discover-scroll-top');
+      return;
+    }
+
     router.replace(href);
   };
 

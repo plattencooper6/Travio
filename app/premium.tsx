@@ -20,8 +20,8 @@ export default function PremiumScreen() {
   const { user, updateUser } = useAuth();
   const isPremium = Boolean(user?.isPremium);
 
-  const upgrade = async () => {
-    await updateUser((current) => ({ ...current, isPremium: true }));
+  const setPremium = async (enabled: boolean) => {
+    await updateUser((current) => ({ ...current, isPremium: enabled }));
   };
 
   return (
@@ -39,14 +39,27 @@ export default function PremiumScreen() {
         <Text style={styles.heroCopy}>
           Free includes one saved itinerary with unlimited saved places. Premium adds unlimited itineraries, export and smarter planning tools.
         </Text>
-        {!isPremium ? (
-          <PrimaryButton title="Enable Premium Preview" onPress={upgrade} icon={<Ionicons name="arrow-up-circle-outline" size={18} color={colours.white} />} />
-        ) : (
-          <View style={styles.activePlan}>
-            <Ionicons name="checkmark-circle" size={19} color={colours.green} />
-            <Text style={styles.activePlanText}>You have Premium enabled.</Text>
-          </View>
-        )}
+        <View style={styles.demoControls}>
+          <PrimaryButton
+            title={isPremium ? 'Premium Is On' : 'Activate Premium Demo'}
+            onPress={() => setPremium(true)}
+            disabled={isPremium}
+            icon={<Ionicons name={isPremium ? 'checkmark-circle-outline' : 'arrow-up-circle-outline'} size={18} color={colours.white} />}
+          />
+          <PrimaryButton
+            title="Deactivate Premium"
+            onPress={() => setPremium(false)}
+            disabled={!isPremium}
+            variant="secondary"
+            icon={<Ionicons name="close-circle-outline" size={18} color={colours.ink} />}
+          />
+        </View>
+        <View style={styles.activePlan}>
+          <Ionicons name={isPremium ? 'checkmark-circle' : 'information-circle-outline'} size={19} color={isPremium ? colours.green : colours.blue} />
+          <Text style={styles.activePlanText}>
+            {isPremium ? 'Premium demo mode is enabled.' : 'Free demo mode is active with one generated itinerary.'}
+          </Text>
+        </View>
       </View>
 
       <View style={styles.compareCard}>
@@ -168,6 +181,9 @@ const styles = StyleSheet.create({
     padding: spacing.md,
     flexDirection: 'row',
     alignItems: 'center',
+    gap: spacing.sm,
+  },
+  demoControls: {
     gap: spacing.sm,
   },
   activePlanText: {

@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import React, { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { PrimaryButton } from '../components/PrimaryButton';
 import { SavedPlaceList } from '../components/SavedPlaceList';
 import { ScreenContainer } from '../components/ScreenContainer';
@@ -25,7 +25,7 @@ function minutesFromEstimate(place: Attraction) {
 
 export default function SavedScreen() {
   const { user } = useAuth();
-  const { savedAttractions, removeSavedPlace } = useAppData();
+  const { savedAttractions, removeSavedPlace, clearSavedPlaces } = useAppData();
   const [sortMode, setSortMode] = useState<SortMode>('rating');
 
   const sortedPlaces = useMemo(() => {
@@ -36,6 +36,13 @@ export default function SavedScreen() {
       return b.rating - a.rating;
     });
   }, [savedAttractions, sortMode]);
+
+  const confirmClearSaved = () => {
+    Alert.alert('Clear saved places?', 'This removes every saved place from this account.', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Clear', style: 'destructive', onPress: clearSavedPlaces },
+    ]);
+  };
 
   return (
     <ScreenContainer showTabs title="Saved Places" subtitle="Your saved itinerary updates automatically when you swipe right.">
@@ -84,6 +91,7 @@ export default function SavedScreen() {
               );
             })}
           </View>
+          <PrimaryButton title="Clear Saved Places" variant="secondary" onPress={confirmClearSaved} />
           <SavedPlaceList places={sortedPlaces} onRemove={removeSavedPlace} />
         </>
       )}

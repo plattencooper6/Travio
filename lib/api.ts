@@ -2,7 +2,13 @@ import { attractionCategories, mockAttractions } from '../data/mockAttractions';
 import { mockFriends } from '../data/mockFriends';
 import { Attraction } from '../types/attraction';
 import { fallbackTravelImage } from './placeImages';
-import { getTripadvisorLocationPhotos, searchTripadvisorLocations, TRIPADVISOR_BATCH_SIZE } from './tripadvisor';
+import { resolveDestinationWithGoogleMaps } from './googleMaps';
+import {
+  getTripadvisorLocationDetails,
+  getTripadvisorLocationPhotos,
+  searchTripadvisorLocations,
+  TRIPADVISOR_BATCH_SIZE,
+} from './tripadvisor';
 import { normaliseCategory, uniqueValues } from './userPreferences';
 
 const attractionCache = new Map<string, Attraction[]>();
@@ -126,14 +132,21 @@ function mergeAttractionBatches(primary: Attraction[], fallback: Attraction[]) {
   });
 }
 
-async function enrichTripadvisorPhotos(attractions: Attraction[]) {
+async function enrichTripadvisorPlaces(attractions: Attraction[]) {
   return Promise.all(
     attractions.map(async (attraction) => {
       if (!attraction.tripadvisorLocationId) return attraction;
 
       try {
-        const photos = await getTripadvisorLocationPhotos(attraction.tripadvisorLocationId);
-        return photos[0] ? { ...attraction, imageUrl: photos[0] } : attraction;
+        const [details, photos] = await Promise.all([
+          getTripadvisorLocationDetails(attraction.tripadvisorLocationId),
+          getTripadvisorLocationPhotos(attraction.tripadvisorLocationId),
+        ]);
+        return {
+          ...attraction,
+          ...(details ?? {}),
+          imageUrl: photos[0] ?? details?.imageUrl ?? attraction.imageUrl,
+        };
       } catch {
         return attraction;
       }
@@ -174,8 +187,19 @@ export async function getAttractionsForDestination(
   );
 
   try {
-    const tripadvisorAttractions = await searchTripadvisorLocations(destination, 'attractions');
-    const attractions = mergeAttractionBatches(await enrichTripadvisorPhotos(tripadvisorAttractions), fallback);
+    const resolvedDestination = await resolveDestinationWithGoogleMaps(destination);
+    const tripadvisorAttractions = await searchTripadvisorLocations(
+      resolvedDestination?.formattedAddress ?? destination,
+      'attractions',
+      resolvedDestination
+        ? {
+            latitude: resolvedDestination.latitude,
+            longitude: resolvedDestination.longitude,
+            radiusKm: 40,
+          }
+        : undefined
+    );
+    const attractions = mergeAttractionBatches(await enrichTripadvisorPlaces(tripadvisorAttractions), fallback);
     attractionCache.set(key, attractions);
     return attractions.slice(offset, offset + limit);
   } catch {

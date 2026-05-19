@@ -23,6 +23,8 @@ import {
   recordDestinationSearch,
 } from '../lib/userPreferences';
 
+const FREE_ITINERARY_LIMIT = 1;
+
 type AppDataContextValue = {
   savedAttractions: Attraction[];
   itineraries: Itinerary[];
@@ -53,11 +55,22 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     let mounted = true;
 
     async function load() {
+      setIsLoading(true);
+
+      if (!user) {
+        setSavedAttractions([]);
+        setItineraries([]);
+        setSelectedDestination('');
+        setPreferences(createDefaultPreferences());
+        setIsLoading(false);
+        return;
+      }
+
       const [saved, savedItineraries, storedDestination, storedPreferences] = await Promise.all([
-        getSavedAttractions(),
-        getItineraries(),
-        getSelectedDestination(),
-        getUserPreferences(),
+        getSavedAttractions(user.id),
+        getItineraries(user.id),
+        getSelectedDestination(user.id),
+        getUserPreferences(user.id),
       ]);
 
       if (!mounted) return;
@@ -78,7 +91,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
   const persistPreferences = useCallback(
     async (nextPreferences: UserPreferences) => {
       setPreferences(nextPreferences);
-      await saveUserPreferences(nextPreferences);
+      await saveUserPreferences(nextPreferences, user?.id);
       if (user) {
         await updateUser((current) => ({ ...current, preferences: nextPreferences }));
       }
@@ -90,12 +103,12 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     async (destination: string) => {
       const cleanDestination = destination.trim();
       setSelectedDestination(cleanDestination);
-      await saveSelectedDestination(cleanDestination);
+      await saveSelectedDestination(cleanDestination, user?.id);
       if (cleanDestination) {
         await persistPreferences(recordDestinationSearch(preferences, cleanDestination));
       }
     },
-    [persistPreferences, preferences]
+    [persistPreferences, preferences, user?.id]
   );
 
   const recordInteraction = useCallback(
@@ -107,7 +120,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
 
   const addSavedAttraction = useCallback(
     async (attraction: Attraction) => {
-      const nextSaved = await saveAttraction(attraction);
+      const nextSaved = await saveAttraction(attraction, user?.id);
       setSavedAttractions(nextSaved);
       await recordInteraction(attraction, 'saved');
       if (user) {
@@ -122,7 +135,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
 
   const removeSavedPlace = useCallback(
     async (attraction: Attraction) => {
-      const nextSaved = await removeSavedAttraction(attraction.id);
+      const nextSaved = await removeSavedAttraction(attraction.id, user?.id);
       setSavedAttractions(nextSaved);
       await recordInteraction(attraction, 'removed');
       if (user) {
@@ -136,17 +149,24 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
   );
 
   const clearSavedPlaces = useCallback(async () => {
-    await clearSavedAttractions();
+    await clearSavedAttractions(user?.id);
     setSavedAttractions([]);
     if (user) {
       await updateUser((current) => ({ ...current, savedAttractions: [] }));
     }
   }, [updateUser, user]);
 
-  const addItinerary = useCallback(async (itinerary: Itinerary) => {
-    const nextItineraries = await saveItinerary(itinerary);
-    setItineraries(nextItineraries);
-  }, []);
+  const addItinerary = useCallback(
+    async (itinerary: Itinerary) => {
+      if (user && !user.isPremium && itineraries.length >= FREE_ITINERARY_LIMIT) {
+        throw new Error('Free accounts can generate one itinerary. Activate Premium for unlimited plans.');
+      }
+
+      const nextItineraries = await saveItinerary(itinerary, user?.id);
+      setItineraries(nextItineraries);
+    },
+    [itineraries.length, user]
+  );
 
   const resetRecommendations = useCallback(async () => {
     const nextPreferences = {
@@ -156,9 +176,9 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       preferredTravelPace: preferences.preferredTravelPace,
       budgetPreference: preferences.budgetPreference,
     };
-    await resetUserPreferences();
+    await resetUserPreferences(user?.id);
     await persistPreferences(nextPreferences);
-  }, [persistPreferences, preferences]);
+  }, [persistPreferences, preferences, user?.id]);
 
   const value = useMemo(
     () => ({

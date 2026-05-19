@@ -3,12 +3,12 @@ import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import { router } from 'expo-router';
 import React, { useMemo, useState } from 'react';
-import { Alert, Image, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, Image, LayoutChangeEvent, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { PrimaryButton } from '../components/PrimaryButton';
 import { ScreenContainer } from '../components/ScreenContainer';
 import { useAppData } from '../context/AppDataContext';
 import { useAuth } from '../context/AuthContext';
-import { buildSavedItinerary, itineraryToHtml, itineraryToText } from '../lib/itineraryGenerator';
+import { buildSavedItinerary, generateItinerary, itineraryToHtml, itineraryToText } from '../lib/itineraryGenerator';
 import { fallbackTravelImage, locationLabelForAttraction, reliableAttractionImage } from '../lib/placeImages';
 import {
   buildGoogleMapsUrl,
@@ -19,6 +19,7 @@ import {
   TransportMode,
 } from '../lib/routeMap';
 import { Attraction } from '../types/attraction';
+import { Itinerary } from '../types/itinerary';
 import { colours, radius, softShadow, spacing, typography } from '../styles/theme';
 
 const transportModeOptions: Array<{ value: TransportMode; label: string; icon: keyof typeof Ionicons.glyphMap }> = [
@@ -27,12 +28,16 @@ const transportModeOptions: Array<{ value: TransportMode; label: string; icon: k
   { value: 'transit', label: 'Transit', icon: 'train-outline' },
 ];
 
+const FREE_ITINERARY_LIMIT = 1;
+
 export default function ItineraryScreen() {
   const { user } = useAuth();
-  const { savedAttractions, selectedDestination } = useAppData();
+  const { savedAttractions, selectedDestination, itineraries, addItinerary, preferences } = useAppData();
   const [transportMode, setTransportMode] = useState<TransportMode>('driving');
   const [useOptimisedRoute, setUseOptimisedRoute] = useState(true);
   const destination = selectedDestination || 'your trip';
+  const isPremium = Boolean(user?.isPremium);
+  const freeLimitReached = !isPremium && itineraries.length >= FREE_ITINERARY_LIMIT;
   const savedItinerary = useMemo(
     () => buildSavedItinerary(destination, savedAttractions),
     [destination, savedAttractions]
@@ -41,6 +46,34 @@ export default function ItineraryScreen() {
     () => buildRouteStops(savedAttractions, useOptimisedRoute),
     [savedAttractions, useOptimisedRoute]
   );
+
+  const createGeneratedItinerary = async () => {
+    if (!savedAttractions.length) {
+      Alert.alert('Save places first', 'Swipe right on a few places in Discover before generating an itinerary.');
+      return;
+    }
+
+    if (freeLimitReached) {
+      Alert.alert('Premium required', 'Free accounts can generate one itinerary. Activate Premium for unlimited plans.', [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Open Premium', onPress: () => router.push('/premium') },
+      ]);
+      return;
+    }
+
+    const itinerary = generateItinerary(destination, savedAttractions, {
+      numberOfDays: isPremium ? 3 : 1,
+      startTime: '09:00',
+      travelPace: preferences.preferredTravelPace,
+    });
+
+    try {
+      await addItinerary(itinerary);
+      Alert.alert('Itinerary generated', `${itinerary.days.length} day plan saved for ${destination}.`);
+    } catch (caught) {
+      Alert.alert('Could not save itinerary', caught instanceof Error ? caught.message : 'Try again in a moment.');
+    }
+  };
 
   const openDirections = async () => {
     if (!routeStops.length) {
@@ -82,14 +115,14 @@ export default function ItineraryScreen() {
 
   return (
     <ScreenContainer showTabs title="Saved Itinerary" subtitle={subtitle}>
-      {!user?.isPremium ? (
+      {!isPremium ? (
         <View style={styles.limitCard}>
           <View style={styles.limitIcon}>
             <Ionicons name="map-outline" size={21} color={colours.blue} />
           </View>
           <View style={styles.limitBody}>
-            <Text style={styles.limitTitle}>1/1 free itinerary</Text>
-            <Text style={styles.limitCopy}>Save as many places as you like inside this itinerary.</Text>
+            <Text style={styles.limitTitle}>{Math.min(itineraries.length, FREE_ITINERARY_LIMIT)}/{FREE_ITINERARY_LIMIT} free itinerary</Text>
+            <Text style={styles.limitCopy}>Premium unlocks unlimited generated itineraries.</Text>
           </View>
         </View>
       ) : null}
@@ -119,8 +152,16 @@ export default function ItineraryScreen() {
             </View>
           </View>
 
+          <GeneratedPlansCard
+            itineraries={itineraries}
+            isPremium={isPremium}
+            freeLimitReached={freeLimitReached}
+            onGenerate={createGeneratedItinerary}
+          />
+
           <RouteMapCard
             stops={routeStops}
+            places={savedAttractions}
             transportMode={transportMode}
             useOptimisedRoute={useOptimisedRoute}
             onOpenDirections={openDirections}
@@ -158,8 +199,63 @@ export default function ItineraryScreen() {
   );
 }
 
+function GeneratedPlansCard({
+  itineraries,
+  isPremium,
+  freeLimitReached,
+  onGenerate,
+}: {
+  itineraries: Itinerary[];
+  isPremium: boolean;
+  freeLimitReached: boolean;
+  onGenerate: () => void;
+}) {
+  const recentPlans = itineraries.slice(0, 3);
+
+  return (
+    <View style={styles.generatedCard}>
+      <View style={styles.generatedHeader}>
+        <View style={styles.generatedIcon}>
+          <Ionicons name="sparkles-outline" size={22} color={colours.blue} />
+        </View>
+        <View style={styles.generatedBody}>
+          <Text style={styles.generatedTitle}>Generated itineraries</Text>
+          <Text style={styles.generatedCopy}>
+            {isPremium
+              ? `${itineraries.length} plans saved. Premium has no itinerary limit.`
+              : `${Math.min(itineraries.length, FREE_ITINERARY_LIMIT)}/${FREE_ITINERARY_LIMIT} free plan used.`}
+          </Text>
+        </View>
+      </View>
+
+      <PrimaryButton
+        title={freeLimitReached ? 'Upgrade for More Plans' : 'Generate Itinerary'}
+        onPress={freeLimitReached ? () => router.push('/premium') : onGenerate}
+        icon={<Ionicons name={freeLimitReached ? 'diamond-outline' : 'map-outline'} size={18} color={colours.white} />}
+      />
+
+      {recentPlans.length ? (
+        <View style={styles.planList}>
+          {recentPlans.map((plan) => (
+            <View key={plan.id} style={styles.planRow}>
+              <Ionicons name="document-text-outline" size={17} color={colours.blue} />
+              <View style={styles.planRowBody}>
+                <Text style={styles.planTitle}>{plan.destination}</Text>
+                <Text style={styles.planMeta}>
+                  {plan.days.length} day{plan.days.length === 1 ? '' : 's'} - {new Date(plan.createdAt).toLocaleDateString()}
+                </Text>
+              </View>
+            </View>
+          ))}
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
 function RouteMapCard({
   stops,
+  places,
   transportMode,
   useOptimisedRoute,
   onOpenDirections,
@@ -167,6 +263,7 @@ function RouteMapCard({
   onToggleRouteOrder,
 }: {
   stops: RouteMapStop[];
+  places: Attraction[];
   transportMode: TransportMode;
   useOptimisedRoute: boolean;
   onOpenDirections: () => void;
@@ -181,6 +278,7 @@ function RouteMapCard({
   const mapCopy = stops.length
     ? `${stops.length > stopLimit ? `First ${stopLimit} pins` : `${stops.length} pins`} ready for Google Maps.`
     : 'No pins to show yet.';
+  const placesById = useMemo(() => new Map(places.map((place) => [place.id, place])), [places]);
 
   return (
     <View style={styles.mapCard}>
@@ -198,6 +296,8 @@ function RouteMapCard({
         <RouteStat icon="navigate-outline" label={routeDistanceLabel} />
         <RouteStat icon="swap-vertical-outline" label={useOptimisedRoute ? 'Optimised' : 'Saved order'} />
       </View>
+
+      <InteractiveRouteMap stops={stops} placesById={placesById} />
 
       <View style={styles.transportModes}>
         {transportModeOptions.map((option) => {
@@ -248,6 +348,130 @@ function RouteMapCard({
           disabled={stops.length < 2}
           icon={<Ionicons name="git-compare-outline" size={18} color={colours.ink} />}
         />
+      </View>
+    </View>
+  );
+}
+
+function InteractiveRouteMap({
+  stops,
+  placesById,
+}: {
+  stops: RouteMapStop[];
+  placesById: Map<string, Attraction>;
+}) {
+  const [mapWidth, setMapWidth] = useState(0);
+  const [activeId, setActiveId] = useState<string | null>(null);
+  const mapHeight = 260;
+  const visibleStops = stops.slice(0, routeStopLimit());
+  const points = useMemo(() => buildMapPoints(visibleStops, mapWidth, mapHeight), [mapHeight, mapWidth, visibleStops]);
+  const activeStop = visibleStops.find((stop) => stop.id === activeId) ?? visibleStops[0];
+  const activePlace = activeStop ? placesById.get(activeStop.id) : undefined;
+
+  const handleLayout = (event: LayoutChangeEvent) => {
+    const nextWidth = event.nativeEvent.layout.width;
+    if (nextWidth > 0 && Math.round(nextWidth) !== Math.round(mapWidth)) {
+      setMapWidth(nextWidth);
+    }
+  };
+
+  return (
+    <View style={styles.interactiveMapWrap}>
+      <View style={styles.routeCanvas} onLayout={handleLayout}>
+        <View style={styles.mapGridLineOne} />
+        <View style={styles.mapGridLineTwo} />
+
+        {!points.length ? (
+          <View style={styles.mapEmptyState}>
+            <Ionicons name="pin-outline" size={22} color={colours.blue} />
+            <Text style={styles.mapEmptyText}>Save places with real coordinates to preview the route.</Text>
+          </View>
+        ) : null}
+
+        {points.slice(1).map((point, index) => {
+          const previous = points[index];
+          const dx = point.x - previous.x;
+          const dy = point.y - previous.y;
+          const length = Math.sqrt(dx * dx + dy * dy);
+          const angle = Math.atan2(dy, dx);
+
+          return (
+            <View
+              key={`${previous.id}-${point.id}`}
+              style={[
+                styles.routeLine,
+                {
+                  left: previous.x + dx / 2 - length / 2,
+                  top: previous.y + dy / 2 - 2,
+                  width: length,
+                  transform: [{ rotateZ: `${angle}rad` }],
+                },
+              ]}
+            />
+          );
+        })}
+
+        {points.map((point) => {
+          const active = activeStop?.id === point.id;
+          return (
+            <Pressable
+              key={point.id}
+              onHoverIn={() => setActiveId(point.id)}
+              onPress={() => setActiveId(point.id)}
+              style={[styles.mapPin, { left: point.x - 15, top: point.y - 15 }, active && styles.activeMapPin]}
+            >
+              <Text style={[styles.mapPinText, active && styles.activeMapPinText]}>{point.routeStopNumber}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+
+      {activeStop && activePlace ? <MapPreviewCard stop={activeStop} place={activePlace} /> : null}
+    </View>
+  );
+}
+
+function buildMapPoints(stops: RouteMapStop[], width: number, height: number) {
+  if (!stops.length || width <= 0) return [];
+
+  const padding = 34;
+  const latitudes = stops.map((stop) => stop.coordinates.lat);
+  const longitudes = stops.map((stop) => stop.coordinates.lng);
+  const minLat = Math.min(...latitudes);
+  const maxLat = Math.max(...latitudes);
+  const minLng = Math.min(...longitudes);
+  const maxLng = Math.max(...longitudes);
+  const latSpan = maxLat - minLat;
+  const lngSpan = maxLng - minLng;
+  const usableWidth = Math.max(width - padding * 2, 1);
+  const usableHeight = Math.max(height - padding * 2, 1);
+
+  return stops.map((stop) => ({
+    ...stop,
+    x: lngSpan === 0 ? width / 2 : padding + ((stop.coordinates.lng - minLng) / lngSpan) * usableWidth,
+    y: latSpan === 0 ? height / 2 : padding + ((maxLat - stop.coordinates.lat) / latSpan) * usableHeight,
+  }));
+}
+
+function MapPreviewCard({ stop, place }: { stop: RouteMapStop; place: Attraction }) {
+  const [imageFailed, setImageFailed] = useState(false);
+  const imageUrl = imageFailed ? fallbackTravelImage(place.category) : reliableAttractionImage(place);
+
+  return (
+    <View style={styles.mapPreviewCard}>
+      <Image source={{ uri: imageUrl }} onError={() => setImageFailed(true)} style={styles.mapPreviewImage} />
+      <View style={styles.mapPreviewBody}>
+        <View style={styles.mapPreviewTop}>
+          <Text style={styles.mapPreviewStop}>Stop {stop.routeStopNumber}</Text>
+          <Text style={styles.mapPreviewRating}>{place.rating.toFixed(1)} star</Text>
+        </View>
+        <Text style={styles.mapPreviewName} numberOfLines={2}>{place.name}</Text>
+        <Text style={styles.mapPreviewLocation} numberOfLines={1}>{locationLabelForAttraction(place)}</Text>
+        <Text style={styles.mapPreviewDescription} numberOfLines={2}>{place.description || place.reviewSummary}</Text>
+        <View style={styles.metaRow}>
+          <Meta icon="time-outline" value={place.estimatedTime} />
+          <Meta icon="cash-outline" value={place.estimatedCost} />
+        </View>
       </View>
     </View>
   );
@@ -381,6 +605,69 @@ const styles = StyleSheet.create({
     color: colours.green,
     fontWeight: '900',
   },
+  generatedCard: {
+    borderRadius: radius.xl,
+    backgroundColor: colours.white,
+    borderWidth: 1,
+    borderColor: colours.line,
+    padding: spacing.lg,
+    gap: spacing.md,
+    ...softShadow,
+  },
+  generatedHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+  },
+  generatedIcon: {
+    width: 50,
+    height: 50,
+    borderRadius: 25,
+    backgroundColor: colours.blueSoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  generatedBody: {
+    flex: 1,
+    gap: spacing.xs,
+  },
+  generatedTitle: {
+    color: colours.ink,
+    fontSize: 18,
+    fontWeight: '900',
+  },
+  generatedCopy: {
+    color: colours.muted,
+    lineHeight: 19,
+    fontWeight: '700',
+  },
+  planList: {
+    gap: spacing.sm,
+  },
+  planRow: {
+    minHeight: 54,
+    borderRadius: radius.md,
+    backgroundColor: colours.surface,
+    borderWidth: 1,
+    borderColor: colours.line,
+    paddingHorizontal: spacing.md,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  planRowBody: {
+    flex: 1,
+    gap: 2,
+  },
+  planTitle: {
+    color: colours.ink,
+    fontWeight: '900',
+  },
+  planMeta: {
+    color: colours.muted,
+    fontSize: 12,
+    fontWeight: '700',
+  },
   mapCard: {
     borderRadius: radius.xl,
     backgroundColor: colours.white,
@@ -435,6 +722,128 @@ const styles = StyleSheet.create({
     color: colours.blue,
     fontSize: 12,
     fontWeight: '900',
+  },
+  interactiveMapWrap: {
+    gap: spacing.sm,
+  },
+  routeCanvas: {
+    height: 260,
+    borderRadius: radius.lg,
+    backgroundColor: colours.blueSoft,
+    borderWidth: 1,
+    borderColor: colours.line,
+    overflow: 'hidden',
+  },
+  mapGridLineOne: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    top: 86,
+    height: 1,
+    backgroundColor: 'rgba(36,107,254,0.12)',
+  },
+  mapGridLineTwo: {
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    left: '48%',
+    width: 1,
+    backgroundColor: 'rgba(36,107,254,0.12)',
+  },
+  mapEmptyState: {
+    ...StyleSheet.absoluteFillObject,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: spacing.lg,
+    gap: spacing.sm,
+  },
+  mapEmptyText: {
+    color: colours.blue,
+    textAlign: 'center',
+    fontWeight: '900',
+  },
+  routeLine: {
+    position: 'absolute',
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: colours.blue,
+    opacity: 0.72,
+  },
+  mapPin: {
+    position: 'absolute',
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    backgroundColor: colours.white,
+    borderWidth: 2,
+    borderColor: colours.blue,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  activeMapPin: {
+    backgroundColor: colours.ink,
+    borderColor: colours.ink,
+  },
+  mapPinText: {
+    color: colours.blue,
+    fontSize: 12,
+    fontWeight: '900',
+  },
+  activeMapPinText: {
+    color: colours.white,
+  },
+  mapPreviewCard: {
+    minHeight: 124,
+    borderRadius: radius.lg,
+    backgroundColor: colours.surface,
+    borderWidth: 1,
+    borderColor: colours.line,
+    overflow: 'hidden',
+    flexDirection: 'row',
+  },
+  mapPreviewImage: {
+    width: 116,
+    height: '100%',
+    backgroundColor: colours.line,
+  },
+  mapPreviewBody: {
+    flex: 1,
+    padding: spacing.md,
+    gap: spacing.xs,
+  },
+  mapPreviewTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+  },
+  mapPreviewStop: {
+    color: colours.blue,
+    fontSize: 12,
+    fontWeight: '900',
+    textTransform: 'uppercase',
+  },
+  mapPreviewRating: {
+    color: colours.ink,
+    fontSize: 12,
+    fontWeight: '900',
+  },
+  mapPreviewName: {
+    color: colours.ink,
+    fontSize: 17,
+    lineHeight: 22,
+    fontWeight: '900',
+  },
+  mapPreviewLocation: {
+    color: colours.muted,
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  mapPreviewDescription: {
+    color: colours.inkSoft,
+    lineHeight: 18,
+    fontSize: 12,
+    fontWeight: '700',
   },
   transportModes: {
     flexDirection: 'row',

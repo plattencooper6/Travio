@@ -175,6 +175,7 @@ export default function FeedScreen() {
           onView={(attraction) => recordInteraction(attraction, 'viewed')}
           onLoadMore={loadMorePlaces}
           isLoadingMore={loadingMore}
+          onChangeDestination={() => router.push('/destination')}
         />
       )}
     </ScreenContainer>

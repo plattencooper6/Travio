@@ -93,13 +93,20 @@ function toRouteStop(attraction: Attraction): Omit<RouteMapStop, 'routeIndex' | 
 }
 
 function readCoordinates(attraction: Attraction): RouteCoordinates | null {
-  if (!Number.isFinite(Number(attraction.latitude)) || !Number.isFinite(Number(attraction.longitude))) {
+  const latitude = Number(attraction.latitude);
+  const longitude = Number(attraction.longitude);
+
+  if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) {
+    return null;
+  }
+
+  if (latitude === 0 && longitude === 0) {
     return null;
   }
 
   return {
-    lat: Number(attraction.latitude),
-    lng: Number(attraction.longitude),
+    lat: latitude,
+    lng: longitude,
   };
 }
 

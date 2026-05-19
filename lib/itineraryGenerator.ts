@@ -41,7 +41,7 @@ export function generateItinerary(
   const days = Array.from({ length: options.numberOfDays }, (_, dayIndex) => {
     const daySlots = slots.slice(0, itemsPerDay);
     const items = daySlots
-      .map((slot, slotIndex) => {
+      .map((slot, slotIndex): ItineraryItem | null => {
         const attraction = pickAttraction(savedAttractions, slot.preferred, used);
         if (!attraction) return null;
         used.add(attraction.id);
@@ -52,6 +52,9 @@ export function generateItinerary(
           placeName: attraction.name,
           estimatedDuration: attraction.estimatedTime,
           notes: `${slot.label}: ${attraction.reviewSummary}`,
+          category: attraction.category,
+          address: attraction.address,
+          imageUrl: attraction.imageUrl,
         };
       })
       .filter((item): item is ItineraryItem => Boolean(item));

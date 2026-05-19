@@ -22,7 +22,7 @@ export default function ProfileScreen() {
         style: 'destructive',
         onPress: async () => {
           await logout();
-          router.replace('/onboarding');
+          router.replace('/login');
         },
       },
     ]);
@@ -45,7 +45,7 @@ export default function ProfileScreen() {
         <ProfileRow
           icon="settings-outline"
           title="Settings"
-          copy="Privacy, saved data and recommendation reset"
+          copy="Account, preferences, privacy and Premium demo controls"
           onPress={() => router.push('/settings' as never)}
         />
         <ProfileRow

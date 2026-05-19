@@ -4,6 +4,7 @@ export type User = {
   id: string;
   name: string;
   email: string;
+  emailConfirmed: boolean;
   isPremium: boolean;
   savedAttractions: string[];
   friends: string[];

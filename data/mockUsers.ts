@@ -9,6 +9,7 @@ export const mockUsers: MockAccount[] = [
       id: 'demo-user',
       name: 'Alex Traveller',
       email: 'demo@travio.app',
+      emailConfirmed: true,
       isPremium: false,
       savedAttractions: [],
       friends: ['friend-mum', 'friend-joe', 'friend-ella'],
