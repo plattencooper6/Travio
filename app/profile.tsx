@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import React from 'react';
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { PrimaryButton } from '../components/PrimaryButton';
 import { ScreenContainer } from '../components/ScreenContainer';
 import { useAppData } from '../context/AppDataContext';
@@ -15,17 +15,8 @@ export default function ProfileScreen() {
   if (!user) return null;
 
   const signOut = async () => {
-    Alert.alert('Log out?', 'You can sign back in any time.', [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Log Out',
-        style: 'destructive',
-        onPress: async () => {
-          await logout();
-          router.replace('/login');
-        },
-      },
-    ]);
+    await logout();
+    router.replace('/login');
   };
 
   return (
@@ -57,7 +48,7 @@ export default function ProfileScreen() {
         <ProfileRow
           icon={user.isPremium ? 'diamond' : 'diamond-outline'}
           title={user.isPremium ? 'Premium active' : 'Premium preview'}
-          copy={user.isPremium ? 'Unlimited itinerary planning is enabled.' : 'See exports and smarter planning perks.'}
+          copy={user.isPremium ? 'Unlimited map planning is enabled.' : 'See exports and smarter planning perks.'}
           onPress={() => router.push('/premium')}
         />
       </View>

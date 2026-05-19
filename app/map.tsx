@@ -3,7 +3,19 @@ import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import { router } from 'expo-router';
 import React, { useMemo, useState } from 'react';
-import { Alert, Image, LayoutChangeEvent, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import {
+  Alert,
+  Image,
+  LayoutChangeEvent,
+  Linking,
+  PanResponder,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 import { PrimaryButton } from '../components/PrimaryButton';
 import { ScreenContainer } from '../components/ScreenContainer';
 import { useAppData } from '../context/AppDataContext';
@@ -30,15 +42,15 @@ const transportModeOptions: Array<{ value: TransportMode; label: string; icon: k
 
 const FREE_ITINERARY_LIMIT = 1;
 
-export default function ItineraryScreen() {
+export default function MapScreen() {
   const { user } = useAuth();
-  const { savedAttractions, selectedDestination, itineraries, addItinerary, preferences } = useAppData();
+  const { savedAttractions, selectedDestination, itineraries, addItinerary, preferences, removeSavedPlace } = useAppData();
   const [transportMode, setTransportMode] = useState<TransportMode>('driving');
   const [useOptimisedRoute, setUseOptimisedRoute] = useState(true);
   const destination = selectedDestination || 'your trip';
   const isPremium = Boolean(user?.isPremium);
   const freeLimitReached = !isPremium && itineraries.length >= FREE_ITINERARY_LIMIT;
-  const savedItinerary = useMemo(
+  const savedTravelPlan = useMemo(
     () => buildSavedItinerary(destination, savedAttractions),
     [destination, savedAttractions]
   );
@@ -49,12 +61,12 @@ export default function ItineraryScreen() {
 
   const createGeneratedItinerary = async () => {
     if (!savedAttractions.length) {
-      Alert.alert('Save places first', 'Swipe right on a few places in Discover before generating an itinerary.');
+      Alert.alert('Save places first', 'Swipe right on a few places in Discover before generating a travel plan.');
       return;
     }
 
     if (freeLimitReached) {
-      Alert.alert('Premium required', 'Free accounts can generate one itinerary. Activate Premium for unlimited plans.', [
+      Alert.alert('Premium required', 'Free accounts can generate one travel plan. Activate Premium for unlimited plans.', [
         { text: 'Cancel', style: 'cancel' },
         { text: 'Open Premium', onPress: () => router.push('/premium') },
       ]);
@@ -69,9 +81,9 @@ export default function ItineraryScreen() {
 
     try {
       await addItinerary(itinerary);
-      Alert.alert('Itinerary generated', `${itinerary.days.length} day plan saved for ${destination}.`);
+      Alert.alert('Travel plan generated', `${itinerary.days.length} day plan saved for ${destination}.`);
     } catch (caught) {
-      Alert.alert('Could not save itinerary', caught instanceof Error ? caught.message : 'Try again in a moment.');
+      Alert.alert('Could not save travel plan', caught instanceof Error ? caught.message : 'Try again in a moment.');
     }
   };
 
@@ -97,53 +109,46 @@ export default function ItineraryScreen() {
     }
 
     try {
-      const file = await Print.printToFileAsync({ html: itineraryToHtml(savedItinerary) });
+      const file = await Print.printToFileAsync({ html: itineraryToHtml(savedTravelPlan) });
       const canShare = await Sharing.isAvailableAsync();
       if (canShare) {
-        await Sharing.shareAsync(file.uri, { mimeType: 'application/pdf', dialogTitle: 'Share Travio saved itinerary' });
+        await Sharing.shareAsync(file.uri, { mimeType: 'application/pdf', dialogTitle: 'Share Travio travel plan' });
       } else {
-        Alert.alert('Saved itinerary ready', itineraryToText(savedItinerary));
+        Alert.alert('Travel plan ready', itineraryToText(savedTravelPlan));
       }
     } catch {
-      Alert.alert('Export failed', itineraryToText(savedItinerary));
+      Alert.alert('Export failed', itineraryToText(savedTravelPlan));
     }
   };
 
   const subtitle = savedAttractions.length
-    ? `${savedAttractions.length} saved places for ${destination}.`
-    : 'Save places in Discover and they will appear here automatically.';
+    ? `${destination} - ${savedAttractions.length} saved places.`
+    : `${destination} - Save places from Discover to see them on your map.`;
 
   return (
-    <ScreenContainer showTabs title="Saved Itinerary" subtitle={subtitle}>
+    <ScreenContainer showTabs title="Map" subtitle={subtitle}>
       {!isPremium ? (
         <View style={styles.limitCard}>
           <View style={styles.limitIcon}>
             <Ionicons name="map-outline" size={21} color={colours.blue} />
           </View>
           <View style={styles.limitBody}>
-            <Text style={styles.limitTitle}>{Math.min(itineraries.length, FREE_ITINERARY_LIMIT)}/{FREE_ITINERARY_LIMIT} free itinerary</Text>
-            <Text style={styles.limitCopy}>Premium unlocks unlimited generated itineraries.</Text>
+            <Text style={styles.limitTitle}>{Math.min(itineraries.length, FREE_ITINERARY_LIMIT)}/{FREE_ITINERARY_LIMIT} free travel plan</Text>
+            <Text style={styles.limitCopy}>Premium unlocks unlimited generated travel plans.</Text>
           </View>
         </View>
       ) : null}
 
       {savedAttractions.length === 0 ? (
-        <View style={styles.empty}>
-          <View style={styles.emptyIcon}>
-            <Ionicons name="heart-outline" size={42} color={colours.blue} />
-          </View>
-          <Text style={styles.emptyTitle}>No saved places yet.</Text>
-          <Text style={styles.emptyCopy}>Swipe right on attractions in Discover to build your saved itinerary.</Text>
-          <PrimaryButton title="Discover Places" onPress={() => router.push('/feed')} />
-        </View>
+        <EmptyMap destination={destination} />
       ) : (
         <>
           <View style={styles.summaryCard}>
             <View>
-              <Text style={styles.summaryLabel}>Saved Itinerary</Text>
+              <Text style={styles.summaryLabel}>Selected destination</Text>
               <Text style={styles.summaryTitle}>{destination}</Text>
               <Text style={styles.summaryCopy}>
-                Based only on the places you saved. No random stops are added.
+                Saved places appear as pins below. Drag the map to move around.
               </Text>
             </View>
             <View style={styles.summaryPill}>
@@ -167,11 +172,12 @@ export default function ItineraryScreen() {
             onOpenDirections={openDirections}
             onTransportModeChange={setTransportMode}
             onToggleRouteOrder={() => setUseOptimisedRoute((current) => !current)}
+            onRemovePlace={removeSavedPlace}
           />
 
           <View style={styles.placeList}>
             {savedAttractions.map((place, index) => (
-              <ItineraryPlaceCard key={place.id} place={place} index={index} />
+              <MapPlaceCard key={place.id} place={place} index={index} />
             ))}
           </View>
 
@@ -180,7 +186,7 @@ export default function ItineraryScreen() {
               <Ionicons name="download-outline" size={22} color={colours.blue} />
             </View>
             <View style={styles.exportBody}>
-              <Text style={styles.exportTitle}>Export saved itinerary</Text>
+              <Text style={styles.exportTitle}>Export travel plan PDF</Text>
               <Text style={styles.exportCopy}>
                 {user?.isPremium
                   ? 'Download a clean PDF version of the places you saved.'
@@ -189,7 +195,7 @@ export default function ItineraryScreen() {
             </View>
           </View>
           <PrimaryButton
-            title={user?.isPremium ? 'Download Itinerary' : 'Export with Premium'}
+            title={user?.isPremium ? 'Download PDF' : 'Export with Premium'}
             onPress={download}
             icon={<Ionicons name={user?.isPremium ? 'download-outline' : 'diamond-outline'} size={18} color={colours.white} />}
           />
@@ -219,17 +225,17 @@ function GeneratedPlansCard({
           <Ionicons name="sparkles-outline" size={22} color={colours.blue} />
         </View>
         <View style={styles.generatedBody}>
-          <Text style={styles.generatedTitle}>Generated itineraries</Text>
+          <Text style={styles.generatedTitle}>Generated travel plans</Text>
           <Text style={styles.generatedCopy}>
             {isPremium
-              ? `${itineraries.length} plans saved. Premium has no itinerary limit.`
+              ? `${itineraries.length} plans saved. Premium has no travel-plan limit.`
               : `${Math.min(itineraries.length, FREE_ITINERARY_LIMIT)}/${FREE_ITINERARY_LIMIT} free plan used.`}
           </Text>
         </View>
       </View>
 
       <PrimaryButton
-        title={freeLimitReached ? 'Upgrade for More Plans' : 'Generate Itinerary'}
+        title={freeLimitReached ? 'Upgrade for More Plans' : 'Generate Travel Plan'}
         onPress={freeLimitReached ? () => router.push('/premium') : onGenerate}
         icon={<Ionicons name={freeLimitReached ? 'diamond-outline' : 'map-outline'} size={18} color={colours.white} />}
       />
@@ -253,6 +259,32 @@ function GeneratedPlansCard({
   );
 }
 
+function EmptyMap({ destination }: { destination: string }) {
+  return (
+    <View style={styles.emptyMapCard}>
+      <View style={styles.emptyMapHeader}>
+        <View style={styles.mapIcon}>
+          <Ionicons name="map-outline" size={23} color={colours.blue} />
+        </View>
+        <View style={styles.mapHeaderBody}>
+          <Text style={styles.mapTitle}>{destination}</Text>
+          <Text style={styles.mapCopy}>Save places from Discover to see them on your map.</Text>
+        </View>
+      </View>
+      <View style={styles.emptyMapCanvas}>
+        <View style={styles.mapGridLineOne} />
+        <View style={styles.mapGridLineTwo} />
+        <View style={styles.mapEmptyState}>
+          <Ionicons name="pin-outline" size={34} color={colours.blue} />
+          <Text style={styles.emptyTitle}>No map pins yet.</Text>
+          <Text style={styles.emptyCopy}>Save places from Discover to see them on your map.</Text>
+          <PrimaryButton title="Discover Places" onPress={() => router.push('/feed')} />
+        </View>
+      </View>
+    </View>
+  );
+}
+
 function RouteMapCard({
   stops,
   places,
@@ -261,6 +293,7 @@ function RouteMapCard({
   onOpenDirections,
   onTransportModeChange,
   onToggleRouteOrder,
+  onRemovePlace,
 }: {
   stops: RouteMapStop[];
   places: Attraction[];
@@ -269,16 +302,20 @@ function RouteMapCard({
   onOpenDirections: () => void;
   onTransportModeChange: (mode: TransportMode) => void;
   onToggleRouteOrder: () => void;
+  onRemovePlace: (place: Attraction) => void | Promise<void>;
 }) {
+  const { width } = useWindowDimensions();
+  const isDesktop = width >= 820;
+  const [activeStopId, setActiveStopId] = useState<string | null>(null);
   const routeDistance = totalRouteDistance(stops);
-  const visibleStops = stops.slice(0, 4);
-  const hiddenStopCount = Math.max(0, stops.length - visibleStops.length);
   const stopLimit = routeStopLimit();
   const routeDistanceLabel = stops.length > 1 ? formatRouteDistance(routeDistance) : 'Single pin';
   const mapCopy = stops.length
     ? `${stops.length > stopLimit ? `First ${stopLimit} pins` : `${stops.length} pins`} ready for Google Maps.`
     : 'No pins to show yet.';
   const placesById = useMemo(() => new Map(places.map((place) => [place.id, place])), [places]);
+  const activeStop = stops.find((stop) => stop.id === activeStopId) ?? stops[0];
+  const activePlace = activeStop ? placesById.get(activeStop.id) : undefined;
 
   return (
     <View style={styles.mapCard}>
@@ -287,7 +324,7 @@ function RouteMapCard({
           <Ionicons name="map-outline" size={23} color={colours.blue} />
         </View>
         <View style={styles.mapHeaderBody}>
-          <Text style={styles.mapTitle}>Map saved route</Text>
+          <Text style={styles.mapTitle}>Saved places map</Text>
           <Text style={styles.mapCopy}>{mapCopy}</Text>
         </View>
       </View>
@@ -297,7 +334,24 @@ function RouteMapCard({
         <RouteStat icon="swap-vertical-outline" label={useOptimisedRoute ? 'Optimised' : 'Saved order'} />
       </View>
 
-      <InteractiveRouteMap stops={stops} placesById={placesById} />
+      <View style={[styles.mapWorkspace, isDesktop && styles.mapWorkspaceDesktop]}>
+        <InteractiveRouteMap
+          stops={stops}
+          placesById={placesById}
+          activeStopId={activeStop?.id ?? null}
+          onSelectStop={setActiveStopId}
+          onRemovePlace={onRemovePlace}
+        />
+        <RouteSidePanel
+          stops={stops}
+          placesById={placesById}
+          activeStopId={activeStop?.id ?? null}
+          activePlace={activePlace}
+          isDesktop={isDesktop}
+          onSelectStop={setActiveStopId}
+          onRemovePlace={onRemovePlace}
+        />
+      </View>
 
       <View style={styles.transportModes}>
         {transportModeOptions.map((option) => {
@@ -319,20 +373,6 @@ function RouteMapCard({
           );
         })}
       </View>
-
-      {visibleStops.length ? (
-        <View style={styles.routePreview}>
-          {visibleStops.map((stop) => (
-            <View key={stop.id} style={styles.routePreviewStop}>
-              <Text style={styles.routePreviewNumber}>{stop.routeStopNumber}</Text>
-              <Text style={styles.routePreviewName} numberOfLines={1}>{stop.title}</Text>
-            </View>
-          ))}
-          {hiddenStopCount ? (
-            <Text style={styles.routePreviewMore}>+{hiddenStopCount} more</Text>
-          ) : null}
-        </View>
-      ) : null}
 
       <View style={styles.mapActions}>
         <PrimaryButton
@@ -356,17 +396,55 @@ function RouteMapCard({
 function InteractiveRouteMap({
   stops,
   placesById,
+  activeStopId,
+  onSelectStop,
+  onRemovePlace,
 }: {
   stops: RouteMapStop[];
   placesById: Map<string, Attraction>;
+  activeStopId: string | null;
+  onSelectStop: (stopId: string) => void;
+  onRemovePlace: (place: Attraction) => void | Promise<void>;
 }) {
+  const { height } = useWindowDimensions();
   const [mapWidth, setMapWidth] = useState(0);
-  const [activeId, setActiveId] = useState<string | null>(null);
-  const mapHeight = 260;
+  const [zoom, setZoom] = useState(1);
+  const [pan, setPan] = useState({ x: 0, y: 0 });
+  const mapHeight = Math.min(Math.max(height * 0.58, 430), 620);
+  const panRef = React.useRef(pan);
+  const panStartRef = React.useRef(pan);
   const visibleStops = stops.slice(0, routeStopLimit());
-  const points = useMemo(() => buildMapPoints(visibleStops, mapWidth, mapHeight), [mapHeight, mapWidth, visibleStops]);
-  const activeStop = visibleStops.find((stop) => stop.id === activeId) ?? visibleStops[0];
+  const basePoints = useMemo(() => buildMapPoints(visibleStops, mapWidth, mapHeight), [mapHeight, mapWidth, visibleStops]);
+  const points = useMemo(
+    () => applyMapMovement(basePoints, mapWidth, mapHeight, zoom, pan),
+    [basePoints, mapHeight, mapWidth, pan, zoom]
+  );
+  const activeStop = visibleStops.find((stop) => stop.id === activeStopId) ?? visibleStops[0];
+  const activePoint = activeStop ? points.find((point) => point.id === activeStop.id) : undefined;
   const activePlace = activeStop ? placesById.get(activeStop.id) : undefined;
+
+  React.useEffect(() => {
+    panRef.current = pan;
+  }, [pan]);
+
+  const panResponder = useMemo(
+    () =>
+      PanResponder.create({
+        onMoveShouldSetPanResponder: (_, gesture) => Math.abs(gesture.dx) > 3 || Math.abs(gesture.dy) > 3,
+        onMoveShouldSetPanResponderCapture: (_, gesture) => Math.abs(gesture.dx) > 3 || Math.abs(gesture.dy) > 3,
+        onPanResponderGrant: () => {
+          panStartRef.current = panRef.current;
+        },
+        onPanResponderMove: (_, gesture) => {
+          setPan({
+            x: panStartRef.current.x + gesture.dx,
+            y: panStartRef.current.y + gesture.dy,
+          });
+        },
+        onPanResponderTerminationRequest: () => false,
+      }),
+    []
+  );
 
   const handleLayout = (event: LayoutChangeEvent) => {
     const nextWidth = event.nativeEvent.layout.width;
@@ -375,16 +453,29 @@ function InteractiveRouteMap({
     }
   };
 
+  const moveMap = (x: number, y: number) => {
+    setPan((current) => ({ x: current.x + x, y: current.y + y }));
+  };
+
+  const changeZoom = (amount: number) => {
+    setZoom((current) => Math.min(2.2, Math.max(0.75, Number((current + amount).toFixed(2)))));
+  };
+
+  const resetMap = () => {
+    setZoom(1);
+    setPan({ x: 0, y: 0 });
+  };
+
   return (
     <View style={styles.interactiveMapWrap}>
-      <View style={styles.routeCanvas} onLayout={handleLayout}>
+      <View style={[styles.routeCanvas, { height: mapHeight }]} onLayout={handleLayout} {...panResponder.panHandlers}>
         <View style={styles.mapGridLineOne} />
         <View style={styles.mapGridLineTwo} />
 
         {!points.length ? (
           <View style={styles.mapEmptyState}>
             <Ionicons name="pin-outline" size={22} color={colours.blue} />
-            <Text style={styles.mapEmptyText}>Save places with real coordinates to preview the route.</Text>
+            <Text style={styles.mapEmptyText}>Save places from Discover to see them on your map.</Text>
           </View>
         ) : null}
 
@@ -416,17 +507,94 @@ function InteractiveRouteMap({
           return (
             <Pressable
               key={point.id}
-              onHoverIn={() => setActiveId(point.id)}
-              onPress={() => setActiveId(point.id)}
+              onHoverIn={() => onSelectStop(point.id)}
+              onPress={() => onSelectStop(point.id)}
               style={[styles.mapPin, { left: point.x - 15, top: point.y - 15 }, active && styles.activeMapPin]}
             >
               <Text style={[styles.mapPinText, active && styles.activeMapPinText]}>{point.routeStopNumber}</Text>
             </Pressable>
           );
         })}
-      </View>
 
-      {activeStop && activePlace ? <MapPreviewCard stop={activeStop} place={activePlace} /> : null}
+        {activePoint && activePlace ? (
+          <MapPinPopup
+            point={activePoint}
+            place={activePlace}
+            mapWidth={mapWidth}
+            mapHeight={mapHeight}
+            onRemove={() => onRemovePlace(activePlace)}
+          />
+        ) : null}
+
+        <View style={styles.mapControls}>
+          <View style={styles.mapControlRow}>
+            <MapControlButton icon="remove" onPress={() => changeZoom(-0.15)} label="Zoom out" />
+            <Text style={styles.zoomLabel}>{Math.round(zoom * 100)}%</Text>
+            <MapControlButton icon="add" onPress={() => changeZoom(0.15)} label="Zoom in" />
+          </View>
+          <View style={styles.mapControlRow}>
+            <MapControlButton icon="arrow-back" onPress={() => moveMap(-26, 0)} label="Pan left" />
+            <MapControlButton icon="arrow-up" onPress={() => moveMap(0, -26)} label="Pan up" />
+            <MapControlButton icon="arrow-down" onPress={() => moveMap(0, 26)} label="Pan down" />
+            <MapControlButton icon="arrow-forward" onPress={() => moveMap(26, 0)} label="Pan right" />
+            <MapControlButton icon="locate-outline" onPress={resetMap} label="Reset map" />
+          </View>
+        </View>
+        <Text style={styles.dragHint}>Drag to move map</Text>
+      </View>
+    </View>
+  );
+}
+
+function MapControlButton({
+  icon,
+  onPress,
+  label,
+}: {
+  icon: keyof typeof Ionicons.glyphMap;
+  onPress: () => void;
+  label: string;
+}) {
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={styles.mapControlButton}>
+      <Ionicons name={icon} size={15} color={colours.blue} />
+    </Pressable>
+  );
+}
+
+function MapPinPopup({
+  point,
+  place,
+  mapWidth,
+  mapHeight,
+  onRemove,
+}: {
+  point: RouteMapStop & { x: number; y: number };
+  place: Attraction;
+  mapWidth: number;
+  mapHeight: number;
+  onRemove: () => void | Promise<void>;
+}) {
+  const [imageFailed, setImageFailed] = useState(false);
+  const popupWidth = 230;
+  const left = Math.max(10, Math.min(point.x + 18, Math.max(10, mapWidth - popupWidth - 10)));
+  const top = Math.max(10, Math.min(point.y - 24, Math.max(10, mapHeight - 174)));
+  const imageUrl = imageFailed ? fallbackTravelImage(place.category) : reliableAttractionImage(place);
+
+  return (
+    <View style={[styles.pinPopup, { left, top, width: popupWidth }]}>
+      <Image source={{ uri: imageUrl }} onError={() => setImageFailed(true)} style={styles.pinPopupImage} />
+      <View style={styles.pinPopupBody}>
+        <View style={styles.pinPopupTop}>
+          <Text style={styles.pinPopupName} numberOfLines={1}>{place.name}</Text>
+          <Text style={styles.pinPopupRating}>{place.rating ? place.rating.toFixed(1) : 'New'}</Text>
+        </View>
+        <Text style={styles.pinPopupDescription} numberOfLines={2}>{place.description || place.reviewSummary}</Text>
+        <Pressable onPress={onRemove} style={styles.pinPopupButton}>
+          <Ionicons name="trash-outline" size={14} color={colours.coral} />
+          <Text style={styles.pinPopupButtonText}>Remove</Text>
+        </Pressable>
+      </View>
     </View>
   );
 }
@@ -451,6 +619,122 @@ function buildMapPoints(stops: RouteMapStop[], width: number, height: number) {
     x: lngSpan === 0 ? width / 2 : padding + ((stop.coordinates.lng - minLng) / lngSpan) * usableWidth,
     y: latSpan === 0 ? height / 2 : padding + ((maxLat - stop.coordinates.lat) / latSpan) * usableHeight,
   }));
+}
+
+function applyMapMovement<T extends RouteMapStop & { x: number; y: number }>(
+  points: T[],
+  width: number,
+  height: number,
+  zoom: number,
+  pan: { x: number; y: number }
+) {
+  const centerX = width / 2;
+  const centerY = height / 2;
+
+  return points.map((point) => ({
+    ...point,
+    x: (point.x - centerX) * zoom + centerX + pan.x,
+    y: (point.y - centerY) * zoom + centerY + pan.y,
+  }));
+}
+
+function RouteSidePanel({
+  stops,
+  placesById,
+  activeStopId,
+  activePlace,
+  isDesktop,
+  onSelectStop,
+  onRemovePlace,
+}: {
+  stops: RouteMapStop[];
+  placesById: Map<string, Attraction>;
+  activeStopId: string | null;
+  activePlace?: Attraction;
+  isDesktop: boolean;
+  onSelectStop: (stopId: string) => void;
+  onRemovePlace: (place: Attraction) => void | Promise<void>;
+}) {
+  const activeStop = stops.find((stop) => stop.id === activeStopId) ?? stops[0];
+
+  return (
+    <View style={[styles.sidePanel, isDesktop ? styles.sidePanelDesktop : styles.sidePanelDrawer]}>
+      {!isDesktop ? <View style={styles.drawerHandle} /> : null}
+      <Text style={styles.sidePanelTitle}>Saved stops</Text>
+
+      {activeStop && activePlace ? (
+        <View style={styles.activeStopWrap}>
+          <MapPreviewCard stop={activeStop} place={activePlace} />
+          <PrimaryButton
+            title="Remove Stop"
+            variant="secondary"
+            onPress={() => onRemovePlace(activePlace)}
+            icon={<Ionicons name="trash-outline" size={18} color={colours.ink} />}
+          />
+        </View>
+      ) : (
+        <Text style={styles.sidePanelEmpty}>Save places with map coordinates to see them here.</Text>
+      )}
+
+      <ScrollView
+        style={styles.sideList}
+        contentContainerStyle={styles.sideListContent}
+        nestedScrollEnabled
+        showsVerticalScrollIndicator={false}
+      >
+        {stops.map((stop) => {
+          const place = placesById.get(stop.id);
+          if (!place) return null;
+
+          return (
+            <RouteStopListItem
+              key={stop.id}
+              stop={stop}
+              place={place}
+              active={stop.id === activeStop?.id}
+              onSelect={() => onSelectStop(stop.id)}
+              onRemove={() => onRemovePlace(place)}
+            />
+          );
+        })}
+      </ScrollView>
+    </View>
+  );
+}
+
+function RouteStopListItem({
+  stop,
+  place,
+  active,
+  onSelect,
+  onRemove,
+}: {
+  stop: RouteMapStop;
+  place: Attraction;
+  active: boolean;
+  onSelect: () => void;
+  onRemove: () => void | Promise<void>;
+}) {
+  const [imageFailed, setImageFailed] = useState(false);
+  const imageUrl = imageFailed ? fallbackTravelImage(place.category) : reliableAttractionImage(place);
+
+  return (
+    <Pressable onPress={onSelect} style={[styles.sideListItem, active && styles.activeSideListItem]}>
+      <Image source={{ uri: imageUrl }} onError={() => setImageFailed(true)} style={styles.sideListImage} />
+      <View style={styles.sideListBody}>
+        <View style={styles.sideListTop}>
+          <Text style={styles.sideListStop}>Stop {stop.routeStopNumber}</Text>
+          <Text style={styles.sideListRating}>{place.rating.toFixed(1)}</Text>
+        </View>
+        <Text style={styles.sideListName} numberOfLines={1}>{place.name}</Text>
+        <Text style={styles.sideListLocation} numberOfLines={1}>{locationLabelForAttraction(place)}</Text>
+        <Text style={styles.sideListDescription} numberOfLines={2}>{place.description || place.reviewSummary}</Text>
+      </View>
+      <Pressable accessibilityRole="button" accessibilityLabel={`Remove ${place.name}`} onPress={onRemove} style={styles.sideRemoveButton}>
+        <Ionicons name="trash-outline" size={17} color={colours.coral} />
+      </Pressable>
+    </Pressable>
+  );
 }
 
 function MapPreviewCard({ stop, place }: { stop: RouteMapStop; place: Attraction }) {
@@ -486,7 +770,7 @@ function RouteStat({ icon, label }: { icon: keyof typeof Ionicons.glyphMap; labe
   );
 }
 
-function ItineraryPlaceCard({ place, index }: { place: Attraction; index: number }) {
+function MapPlaceCard({ place, index }: { place: Attraction; index: number }) {
   const [imageFailed, setImageFailed] = useState(false);
   const imageUrl = imageFailed ? fallbackTravelImage(place.category) : reliableAttractionImage(place);
 
@@ -668,6 +952,28 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '700',
   },
+  emptyMapCard: {
+    borderRadius: radius.xl,
+    backgroundColor: colours.white,
+    borderWidth: 1,
+    borderColor: colours.line,
+    padding: spacing.lg,
+    gap: spacing.md,
+    ...softShadow,
+  },
+  emptyMapHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+  },
+  emptyMapCanvas: {
+    minHeight: 520,
+    borderRadius: radius.lg,
+    backgroundColor: colours.blueSoft,
+    borderWidth: 1,
+    borderColor: colours.line,
+    overflow: 'hidden',
+  },
   mapCard: {
     borderRadius: radius.xl,
     backgroundColor: colours.white,
@@ -723,7 +1029,15 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '900',
   },
+  mapWorkspace: {
+    gap: spacing.md,
+  },
+  mapWorkspaceDesktop: {
+    flexDirection: 'row',
+    alignItems: 'stretch',
+  },
   interactiveMapWrap: {
+    flex: 1,
     gap: spacing.sm,
   },
   routeCanvas: {
@@ -791,6 +1105,216 @@ const styles = StyleSheet.create({
   },
   activeMapPinText: {
     color: colours.white,
+  },
+  pinPopup: {
+    position: 'absolute',
+    minHeight: 150,
+    borderRadius: radius.md,
+    backgroundColor: colours.white,
+    borderWidth: 1,
+    borderColor: colours.line,
+    overflow: 'hidden',
+    ...softShadow,
+  },
+  pinPopupImage: {
+    width: '100%',
+    height: 72,
+    backgroundColor: colours.line,
+  },
+  pinPopupBody: {
+    padding: spacing.sm,
+    gap: spacing.xs,
+  },
+  pinPopupTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.xs,
+  },
+  pinPopupName: {
+    flex: 1,
+    color: colours.ink,
+    fontWeight: '900',
+    fontSize: 13,
+  },
+  pinPopupRating: {
+    color: colours.blue,
+    fontSize: 12,
+    fontWeight: '900',
+  },
+  pinPopupDescription: {
+    color: colours.muted,
+    fontSize: 11,
+    lineHeight: 15,
+    fontWeight: '700',
+  },
+  pinPopupButton: {
+    alignSelf: 'flex-start',
+    minHeight: 28,
+    borderRadius: radius.pill,
+    backgroundColor: colours.coralSoft,
+    paddingHorizontal: spacing.sm,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+  },
+  pinPopupButtonText: {
+    color: colours.coral,
+    fontSize: 11,
+    fontWeight: '900',
+  },
+  mapControls: {
+    position: 'absolute',
+    left: spacing.sm,
+    right: spacing.sm,
+    bottom: spacing.sm,
+    gap: spacing.xs,
+    alignItems: 'flex-start',
+  },
+  mapControlRow: {
+    borderRadius: radius.pill,
+    backgroundColor: 'rgba(255,255,255,0.9)',
+    borderWidth: 1,
+    borderColor: colours.line,
+    padding: 3,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+  },
+  mapControlButton: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    backgroundColor: colours.white,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  zoomLabel: {
+    minWidth: 46,
+    color: colours.blue,
+    textAlign: 'center',
+    fontSize: 12,
+    fontWeight: '900',
+  },
+  dragHint: {
+    position: 'absolute',
+    right: spacing.sm,
+    bottom: spacing.sm,
+    borderRadius: radius.pill,
+    backgroundColor: 'rgba(255,255,255,0.9)',
+    borderWidth: 1,
+    borderColor: colours.line,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs,
+    color: colours.inkSoft,
+    fontSize: 11,
+    fontWeight: '900',
+  },
+  sidePanel: {
+    borderRadius: radius.lg,
+    backgroundColor: colours.white,
+    borderWidth: 1,
+    borderColor: colours.line,
+    padding: spacing.md,
+    gap: spacing.sm,
+  },
+  sidePanelDesktop: {
+    width: 330,
+    maxHeight: 470,
+  },
+  sidePanelDrawer: {
+    maxHeight: 430,
+    marginTop: -spacing.xs,
+    borderTopLeftRadius: radius.xl,
+    borderTopRightRadius: radius.xl,
+  },
+  drawerHandle: {
+    alignSelf: 'center',
+    width: 44,
+    height: 5,
+    borderRadius: radius.pill,
+    backgroundColor: colours.lineStrong,
+  },
+  sidePanelTitle: {
+    color: colours.ink,
+    fontSize: 17,
+    fontWeight: '900',
+  },
+  sidePanelEmpty: {
+    color: colours.muted,
+    lineHeight: 19,
+    fontWeight: '700',
+  },
+  activeStopWrap: {
+    gap: spacing.sm,
+  },
+  sideList: {
+    maxHeight: 250,
+  },
+  sideListContent: {
+    gap: spacing.sm,
+    paddingBottom: spacing.xs,
+  },
+  sideListItem: {
+    minHeight: 112,
+    borderRadius: radius.md,
+    backgroundColor: colours.surface,
+    borderWidth: 1,
+    borderColor: colours.line,
+    overflow: 'hidden',
+    flexDirection: 'row',
+  },
+  activeSideListItem: {
+    borderColor: colours.blue,
+    backgroundColor: colours.blueSoft,
+  },
+  sideListImage: {
+    width: 82,
+    height: '100%',
+    backgroundColor: colours.line,
+  },
+  sideListBody: {
+    flex: 1,
+    padding: spacing.sm,
+    gap: 2,
+  },
+  sideListTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.xs,
+  },
+  sideListStop: {
+    color: colours.blue,
+    fontSize: 11,
+    fontWeight: '900',
+    textTransform: 'uppercase',
+  },
+  sideListRating: {
+    color: colours.ink,
+    fontSize: 11,
+    fontWeight: '900',
+  },
+  sideListName: {
+    color: colours.ink,
+    fontSize: 14,
+    fontWeight: '900',
+  },
+  sideListLocation: {
+    color: colours.muted,
+    fontSize: 11,
+    fontWeight: '800',
+  },
+  sideListDescription: {
+    color: colours.inkSoft,
+    fontSize: 11,
+    lineHeight: 15,
+    fontWeight: '700',
+  },
+  sideRemoveButton: {
+    width: 38,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   mapPreviewCard: {
     minHeight: 124,

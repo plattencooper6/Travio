@@ -12,7 +12,7 @@ const protectedRoutes = [
   'confirm-email',
   'destination',
   'feed',
-  'itinerary',
+  'map',
   'premium',
   'profile',
   'profile-setup',

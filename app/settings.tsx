@@ -39,18 +39,9 @@ export default function SettingsScreen() {
     ]);
   };
 
-  const signOut = () => {
-    Alert.alert('Log out?', 'You can sign back in any time.', [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Log Out',
-        style: 'destructive',
-        onPress: async () => {
-          await logout();
-          router.replace('/login');
-        },
-      },
-    ]);
+  const signOut = async () => {
+    await logout();
+    router.replace('/login');
   };
 
   return (
@@ -86,8 +77,8 @@ export default function SettingsScreen() {
         <Text style={styles.sectionTitle}>{user.isPremium ? 'Premium demo active' : 'Free demo active'}</Text>
         <Text style={styles.copy}>
           {user.isPremium
-            ? 'Unlimited itinerary generation is enabled for this account.'
-            : 'Free accounts can generate one itinerary before Premium is required.'}
+            ? 'Unlimited travel-plan generation is enabled for this account.'
+            : 'Free accounts can generate one travel plan before Premium is required.'}
         </Text>
         <View style={styles.buttonStack}>
           <PrimaryButton title="Activate Premium" onPress={() => setPremium(true)} disabled={user.isPremium} />
@@ -126,9 +117,9 @@ export default function SettingsScreen() {
         />
         <SettingsRow
           icon="map-outline"
-          title="Generated itineraries"
+          title="Map and travel plans"
           copy={`${itineraries.length} plans saved`}
-          onPress={() => router.push('/itinerary')}
+          onPress={() => router.push('/map' as never)}
         />
       </View>
 

@@ -45,7 +45,7 @@ export default function SavedScreen() {
   };
 
   return (
-    <ScreenContainer showTabs title="Saved Places" subtitle="Your saved itinerary updates automatically when you swipe right.">
+    <ScreenContainer showTabs title="Saved Places" subtitle="Your map updates automatically when you swipe right.">
       {savedAttractions.length === 0 ? (
         <View style={styles.empty}>
           <View style={styles.emptyIcon}>
@@ -64,8 +64,8 @@ export default function SavedScreen() {
             </View>
             {!user?.isPremium ? (
               <View style={styles.limitWrap}>
-                <Text style={styles.limitText}>1/1 free itinerary</Text>
-                <Text style={styles.limitSubtext}>Unlimited saved places in this itinerary.</Text>
+                <Text style={styles.limitText}>1/1 free travel plan</Text>
+                <Text style={styles.limitSubtext}>Unlimited saved places on your map.</Text>
                 <View style={styles.limitTrack}>
                   <View style={styles.limitFill} />
                 </View>

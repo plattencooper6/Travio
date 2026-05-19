@@ -30,7 +30,7 @@ export default function LoginScreen() {
   };
 
   return (
-    <ScreenContainer title="Welcome back" subtitle="Log in to keep your saved places, itinerary, and recommendations together.">
+    <ScreenContainer title="Welcome back" subtitle="Log in to keep your saved places, map, travel plans, and recommendations together.">
       {authNotice ? <Text style={styles.notice}>{authNotice}</Text> : null}
       {error ? <Text style={styles.error}>{error}</Text> : null}
       <View style={styles.heroCard}>

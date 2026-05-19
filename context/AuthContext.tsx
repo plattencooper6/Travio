@@ -100,9 +100,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [user]);
 
   const logout = useCallback(async () => {
-    await logoutUser();
     setUser(null);
     setAuthNotice(null);
+    try {
+      await logoutUser();
+    } finally {
+      setUser(null);
+      setAuthNotice(null);
+    }
   }, []);
 
   const value = useMemo(

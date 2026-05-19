@@ -159,7 +159,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
   const addItinerary = useCallback(
     async (itinerary: Itinerary) => {
       if (user && !user.isPremium && itineraries.length >= FREE_ITINERARY_LIMIT) {
-        throw new Error('Free accounts can generate one itinerary. Activate Premium for unlimited plans.');
+        throw new Error('Free accounts can generate one travel plan. Activate Premium for unlimited plans.');
       }
 
       const nextItineraries = await saveItinerary(itinerary, user?.id);

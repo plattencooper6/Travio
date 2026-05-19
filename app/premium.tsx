@@ -9,9 +9,9 @@ import { useAuth } from '../context/AuthContext';
 import { colours, elevatedShadow, radius, softShadow, spacing, typography } from '../styles/theme';
 
 const premiumBenefits = [
-  { icon: 'map' as const, title: 'Unlimited itineraries', copy: 'Plan more than one trip or create multiple versions for the same destination.' },
-  { icon: 'download' as const, title: 'Export/download itinerary', copy: 'Save a clean PDF version of your saved itinerary for sharing or offline use.' },
-  { icon: 'sparkles' as const, title: 'Smarter itinerary planning', copy: 'Turn saved places into more useful plans as Travio grows.' },
+  { icon: 'map' as const, title: 'Unlimited travel plans', copy: 'Plan more than one trip or create multiple versions for the same destination.' },
+  { icon: 'download' as const, title: 'Export/download PDF', copy: 'Save a clean PDF version of your travel plan for sharing or offline use.' },
+  { icon: 'sparkles' as const, title: 'Smarter map planning', copy: 'Turn saved places into more useful plans as Travio grows.' },
   { icon: 'people' as const, title: 'Friends and family recommendations', copy: 'Use trusted travel signals to surface places people close to you liked.' },
   { icon: 'navigate' as const, title: 'Advanced route planning later', copy: 'Future route planning for time, distance and opening hours.' },
 ];
@@ -37,7 +37,7 @@ export default function PremiumScreen() {
         </View>
         <Text style={styles.heroTitle}>Plan more trips with fewer limits.</Text>
         <Text style={styles.heroCopy}>
-          Free includes one saved itinerary with unlimited saved places. Premium adds unlimited itineraries, export and smarter planning tools.
+          Free includes one generated travel plan with unlimited saved places. Premium adds unlimited plans, export and smarter map tools.
         </Text>
         <View style={styles.demoControls}>
           <PrimaryButton
@@ -57,7 +57,7 @@ export default function PremiumScreen() {
         <View style={styles.activePlan}>
           <Ionicons name={isPremium ? 'checkmark-circle' : 'information-circle-outline'} size={19} color={isPremium ? colours.green : colours.blue} />
           <Text style={styles.activePlanText}>
-            {isPremium ? 'Premium demo mode is enabled.' : 'Free demo mode is active with one generated itinerary.'}
+            {isPremium ? 'Premium demo mode is enabled.' : 'Free demo mode is active with one generated travel plan.'}
           </Text>
         </View>
       </View>
@@ -65,7 +65,7 @@ export default function PremiumScreen() {
       <View style={styles.compareCard}>
         <Text style={styles.sectionTitle}>Free vs Premium</Text>
         <TierRow label="Saved places" free="Unlimited" premium="Unlimited" />
-        <TierRow label="Itineraries" free="1" premium="Unlimited" />
+        <TierRow label="Travel plans" free="1" premium="Unlimited" />
         <TierRow label="Export/download" free="Premium" premium="Included" />
         <TierRow label="Smarter planning" free="Basic" premium="Included" />
         <TierRow label="Friend/family signals" free="Preview" premium="Included" />
