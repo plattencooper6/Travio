@@ -1,0 +1,47 @@
+workflows:
+  ios-unsigned-altstore:
+    name: iOS unsigned IPA for AltStore
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+
+    environment:
+      node: 20
+      xcode: latest
+
+    scripts:
+      - name: Install dependencies
+        script: npm ci
+
+      - name: Generate Expo iOS project
+        script: npx expo prebuild --platform ios --clean --non-interactive
+
+      - name: Install CocoaPods
+        script: |
+          cd ios
+          pod install
+
+      - name: Build unsigned iOS archive
+        script: |
+          xcodebuild \
+            -workspace ios/Travio.xcworkspace \
+            -scheme Travio \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -archivePath build/ios/Travio.xcarchive \
+            archive \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY=""
+
+      - name: Package unsigned IPA
+        script: |
+          APP_PATH="build/ios/Travio.xcarchive/Products/Applications/Travio.app"
+          mkdir -p build/ios/ipa/Payload
+          cp -R "$APP_PATH" build/ios/ipa/Payload/
+          cd build/ios/ipa
+          zip -qry Travio-unsigned.ipa Payload
+
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - build/ios/*.xcarchive
