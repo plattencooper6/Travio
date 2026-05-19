@@ -1,3 +1,4 @@
+import { Ionicons } from '@expo/vector-icons';
 import * as Location from 'expo-location';
 import { router } from 'expo-router';
 import React, { useState } from 'react';
@@ -16,6 +17,18 @@ export default function DestinationScreen() {
     router.push('/feed');
   };
 
+  const readableLocationName = (place: Location.LocationGeocodedAddress | undefined) => {
+    if (!place) return 'Nearby area';
+
+    const locality = place.city || place.district || place.subregion || place.name;
+    const region = place.region;
+    const country = place.country;
+    const parts = [locality, region && region !== locality ? region : undefined, !region ? country : undefined]
+      .filter(Boolean);
+
+    return parts.length ? parts.join(', ') : 'Nearby area';
+  };
+
   const useCurrentLocation = async () => {
     setLoadingLocation(true);
     try {
@@ -25,7 +38,8 @@ export default function DestinationScreen() {
         return;
       }
       const position = await Location.getCurrentPositionAsync({});
-      await selectDestination(`Current location (${position.coords.latitude.toFixed(2)}, ${position.coords.longitude.toFixed(2)})`);
+      const [place] = await Location.reverseGeocodeAsync(position.coords);
+      await selectDestination(readableLocationName(place));
     } catch {
       Alert.alert('Failed to load places', 'Travio could not access your location right now.');
     } finally {
@@ -38,7 +52,7 @@ export default function DestinationScreen() {
       {selectedDestination ? (
         <View style={styles.current}>
           <View style={styles.currentIcon}>
-            <Text style={styles.currentIconText}>✓</Text>
+            <Ionicons name="checkmark" size={20} color={colours.green} />
           </View>
           <View style={styles.currentBody}>
             <Text style={styles.currentLabel}>Current destination</Text>
@@ -46,6 +60,14 @@ export default function DestinationScreen() {
           </View>
         </View>
       ) : null}
+
+      {loadingLocation ? (
+        <View style={styles.loadingLocation}>
+          <Ionicons name="locate-outline" size={18} color={colours.blue} />
+          <Text style={styles.loadingLocationText}>Finding your nearest town or area...</Text>
+        </View>
+      ) : null}
+
       <DestinationSearch
         initialValue={selectedDestination}
         onSelect={selectDestination}
@@ -76,11 +98,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  currentIconText: {
-    color: colours.green,
-    fontWeight: '900',
-    fontSize: 18,
-  },
   currentBody: {
     flex: 1,
     gap: spacing.xs,
@@ -93,5 +110,20 @@ const styles = StyleSheet.create({
   currentValue: {
     ...typography.h2,
     color: colours.ink,
+  },
+  loadingLocation: {
+    minHeight: 48,
+    borderRadius: radius.lg,
+    backgroundColor: colours.blueSoft,
+    borderWidth: 1,
+    borderColor: colours.line,
+    paddingHorizontal: spacing.md,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  loadingLocationText: {
+    color: colours.blue,
+    fontWeight: '900',
   },
 });

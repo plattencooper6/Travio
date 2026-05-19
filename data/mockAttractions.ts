@@ -1,6 +1,26 @@
 import { Attraction } from '../types/attraction';
 
-const image = (seed: string) => `https://picsum.photos/seed/${seed}/900/1200`;
+const imageParams = '?auto=format&fit=crop&w=900&q=82';
+const travelImages: Record<string, string> = {
+  'travio-adelaide-botanic-garden': `https://images.unsplash.com/photo-1500530855697-b586d89ba3ee${imageParams}`,
+  'travio-glenelg-beach': `https://images.unsplash.com/photo-1507525428034-b723cf961d3e${imageParams}`,
+  'travio-central-market': `https://images.unsplash.com/photo-1504674900247-0877df9cc836${imageParams}`,
+  'travio-art-gallery-sa': `https://images.unsplash.com/photo-1518998053901-5348d3961a04${imageParams}`,
+  'travio-adelaide-oval-roofclimb': `https://images.unsplash.com/photo-1522163182402-834f871fd851${imageParams}`,
+  'travio-mount-lofty-summit': `https://images.unsplash.com/photo-1476514525535-07fb3b4ae5f1${imageParams}`,
+  'travio-haighs-chocolates': `https://images.unsplash.com/photo-1481391319762-47dff72954d9${imageParams}`,
+  'travio-rundle-mall': `https://images.unsplash.com/photo-1441986300917-64674bd600d8${imageParams}`,
+  'travio-cleland-wildlife-park': `https://images.unsplash.com/photo-1500534314209-a25ddb2bd429${imageParams}`,
+  'travio-migration-museum': `https://images.unsplash.com/photo-1518005020951-eccb494ad742${imageParams}`,
+  'travio-burleigh-heads': `https://images.unsplash.com/photo-1500530855697-b586d89ba3ee${imageParams}`,
+  'travio-surfers-paradise': `https://images.unsplash.com/photo-1507525428034-b723cf961d3e${imageParams}`,
+  'travio-hota-gallery': `https://images.unsplash.com/photo-1518998053901-5348d3961a04${imageParams}`,
+  'travio-pacific-fair': `https://images.unsplash.com/photo-1441986300917-64674bd600d8${imageParams}`,
+  'travio-currumbin-wildlife': `https://images.unsplash.com/photo-1500534314209-a25ddb2bd429${imageParams}`,
+  'travio-broadbeach-dining': `https://images.unsplash.com/photo-1514525253161-7a46d19cd819${imageParams}`,
+};
+
+const image = (seed: string) => travelImages[seed] ?? `https://images.unsplash.com/photo-1476514525535-07fb3b4ae5f1${imageParams}`;
 
 export const mockAttractions: Attraction[] = [
   {

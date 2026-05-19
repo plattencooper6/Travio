@@ -23,7 +23,7 @@ export default function SignUpScreen() {
     setLoading(true);
     try {
       await signup({ name, email, password, confirmPassword, homeCity });
-      router.replace('/profile-setup');
+      router.replace('/confirm-email');
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Could not create account.');
     } finally {

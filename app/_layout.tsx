@@ -8,12 +8,22 @@ import { AuthProvider, useAuth } from '../context/AuthContext';
 import { AppDataProvider } from '../context/AppDataContext';
 import { colours } from '../styles/theme';
 
-const protectedRoutes = ['destination', 'feed', 'saved', 'itinerary', 'premium', 'profile'];
-const signedOutRoutes = ['index', 'onboarding', 'login', 'signup'];
+const protectedRoutes = [
+  'confirm-email',
+  'destination',
+  'feed',
+  'map',
+  'premium',
+  'profile',
+  'profile-setup',
+  'saved',
+  'settings',
+];
+const signedOutRoutes = ['index', 'onboarding', 'login', 'signup', 'forgot-password'];
 
 function RootNavigator() {
   const segments = useSegments();
-  const { user, isLoading, setAuthNotice } = useAuth();
+  const { user, isLoading, authNotice, setAuthNotice } = useAuth();
 
   useEffect(() => {
     if (isLoading) return;
@@ -26,10 +36,23 @@ function RootNavigator() {
       return;
     }
 
+    if (user && user.emailConfirmed === false && currentRoute !== 'confirm-email') {
+      if (!authNotice?.startsWith('Demo confirmation code:')) {
+        setAuthNotice('Confirm your email to finish setting up Travio.');
+      }
+      router.replace('/confirm-email');
+      return;
+    }
+
+    if (user && user.emailConfirmed !== false && currentRoute === 'confirm-email') {
+      router.replace('/profile-setup');
+      return;
+    }
+
     if (user && signedOutRoutes.includes(currentRoute)) {
       router.replace('/destination');
     }
-  }, [isLoading, segments, setAuthNotice, user]);
+  }, [authNotice, isLoading, segments, setAuthNotice, user]);
 
   return (
     <>

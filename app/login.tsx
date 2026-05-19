@@ -20,8 +20,8 @@ export default function LoginScreen() {
     setAuthNotice(null);
     setLoading(true);
     try {
-      await login({ email, password });
-      router.replace('/destination');
+      const loggedInUser = await login({ email, password });
+      router.replace(loggedInUser.emailConfirmed === false ? '/confirm-email' : '/destination');
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Could not sign in.');
     } finally {
@@ -30,7 +30,7 @@ export default function LoginScreen() {
   };
 
   return (
-    <ScreenContainer title="Welcome back" subtitle="Log in to keep your saved places, itinerary, and recommendations together.">
+    <ScreenContainer title="Welcome back" subtitle="Log in to keep your saved places, map, travel plans, and recommendations together.">
       {authNotice ? <Text style={styles.notice}>{authNotice}</Text> : null}
       {error ? <Text style={styles.error}>{error}</Text> : null}
       <View style={styles.heroCard}>

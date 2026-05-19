@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
-import React, { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import React from 'react';
+import { StyleSheet, Text, View } from 'react-native';
 import { FriendTravelCard } from '../components/FriendTravelCard';
 import { PrimaryButton } from '../components/PrimaryButton';
 import { ScreenContainer } from '../components/ScreenContainer';
@@ -8,31 +8,27 @@ import { mockFriends } from '../data/mockFriends';
 import { useAuth } from '../context/AuthContext';
 import { colours, elevatedShadow, radius, softShadow, spacing, typography } from '../styles/theme';
 
-const privacyOptions = ['Only me', 'Friends', 'Friends and family'];
-
 const premiumBenefits = [
-  { icon: 'heart' as const, title: 'Unlimited saved places', copy: 'Keep every idea without hitting the free save limit.' },
-  { icon: 'map' as const, title: 'Unlimited itineraries', copy: 'Create different versions for every destination and pace.' },
-  { icon: 'download' as const, title: 'Downloadable itineraries', copy: 'Export polished PDF plans for sharing and offline use.' },
-  { icon: 'people' as const, title: 'Friends and family tips', copy: 'Use trusted travel history to surface places people close to you liked.' },
-  { icon: 'navigate' as const, title: 'Future smart routing', copy: 'Planned route optimisation for time, distance, and opening hours.' },
-  { icon: 'sparkles' as const, title: 'AI itinerary suggestions', copy: 'Future AI-assisted trip ideas based on your saved places.' },
+  { icon: 'map' as const, title: 'Unlimited travel plans', copy: 'Plan more than one trip or create multiple versions for the same destination.' },
+  { icon: 'download' as const, title: 'Export/download PDF', copy: 'Save a clean PDF version of your travel plan for sharing or offline use.' },
+  { icon: 'sparkles' as const, title: 'Smarter map planning', copy: 'Turn saved places into more useful plans as Travio grows.' },
+  { icon: 'people' as const, title: 'Friends and family recommendations', copy: 'Use trusted travel signals to surface places people close to you liked.' },
+  { icon: 'navigate' as const, title: 'Advanced route planning later', copy: 'Future route planning for time, distance and opening hours.' },
 ];
 
 export default function PremiumScreen() {
   const { user, updateUser } = useAuth();
-  const [privacy, setPrivacy] = useState('Friends and family');
   const isPremium = Boolean(user?.isPremium);
 
-  const upgrade = async () => {
-    await updateUser((current) => ({ ...current, isPremium: true }));
+  const setPremium = async (enabled: boolean) => {
+    await updateUser((current) => ({ ...current, isPremium: enabled }));
   };
 
   return (
     <ScreenContainer
       showTabs
       title="Travio Premium"
-      subtitle="A smarter planning layer for people who want every trip to feel considered."
+      subtitle="Clear premium extras for planning, exporting and smarter recommendations."
     >
       <View style={styles.hero}>
         <View style={styles.heroPill}>
@@ -41,25 +37,38 @@ export default function PremiumScreen() {
         </View>
         <Text style={styles.heroTitle}>Plan more trips with fewer limits.</Text>
         <Text style={styles.heroCopy}>
-          Unlimited saves, unlimited itineraries, polished exports, and smarter recommendation signals from people you trust.
+          Free includes one generated travel plan with unlimited saved places. Premium adds unlimited plans, export and smarter map tools.
         </Text>
-        {!isPremium ? (
-          <PrimaryButton title="Upgrade for now" onPress={upgrade} icon={<Ionicons name="arrow-up-circle-outline" size={18} color={colours.white} />} />
-        ) : (
-          <View style={styles.activePlan}>
-            <Ionicons name="checkmark-circle" size={19} color={colours.green} />
-            <Text style={styles.activePlanText}>You have Premium enabled for this prototype.</Text>
-          </View>
-        )}
-        <Text style={styles.devNote}>Development note: payments are mocked and not live yet.</Text>
+        <View style={styles.demoControls}>
+          <PrimaryButton
+            title={isPremium ? 'Premium Is On' : 'Activate Premium Demo'}
+            onPress={() => setPremium(true)}
+            disabled={isPremium}
+            icon={<Ionicons name={isPremium ? 'checkmark-circle-outline' : 'arrow-up-circle-outline'} size={18} color={colours.white} />}
+          />
+          <PrimaryButton
+            title="Deactivate Premium"
+            onPress={() => setPremium(false)}
+            disabled={!isPremium}
+            variant="secondary"
+            icon={<Ionicons name="close-circle-outline" size={18} color={colours.ink} />}
+          />
+        </View>
+        <View style={styles.activePlan}>
+          <Ionicons name={isPremium ? 'checkmark-circle' : 'information-circle-outline'} size={19} color={isPremium ? colours.green : colours.blue} />
+          <Text style={styles.activePlanText}>
+            {isPremium ? 'Premium demo mode is enabled.' : 'Free demo mode is active with one generated travel plan.'}
+          </Text>
+        </View>
       </View>
 
       <View style={styles.compareCard}>
         <Text style={styles.sectionTitle}>Free vs Premium</Text>
-        <TierRow label="Saved places" free="10" premium="Unlimited" />
-        <TierRow label="Itineraries" free="1" premium="Unlimited" />
-        <TierRow label="PDF export" free="Locked" premium="Included" />
-        <TierRow label="Friend travel signals" free="Preview" premium="Included" />
+        <TierRow label="Saved places" free="Unlimited" premium="Unlimited" />
+        <TierRow label="Travel plans" free="1" premium="Unlimited" />
+        <TierRow label="Export/download" free="Premium" premium="Included" />
+        <TierRow label="Smarter planning" free="Basic" premium="Included" />
+        <TierRow label="Friend/family signals" free="Preview" premium="Included" />
       </View>
 
       <View style={styles.benefitGrid}>
@@ -78,22 +87,6 @@ export default function PremiumScreen() {
             ? 'Premium mock map: friend trip pins and saved-place clusters will appear here.'
             : 'Upgrade to Premium to see where friends and family have travelled.'}
         </Text>
-      </View>
-
-      <View style={styles.privacy}>
-        <Text style={styles.sectionTitle}>Trip visibility</Text>
-        <Text style={styles.sectionCopy}>Choose who can see your future trip history once social features are connected.</Text>
-        <View style={styles.privacyOptions}>
-          {privacyOptions.map((option) => {
-            const active = privacy === option;
-            return (
-              <Pressable key={option} onPress={() => setPrivacy(option)} style={[styles.privacyChip, active && styles.activePrivacyChip]}>
-                <Ionicons name={active ? 'checkmark-circle' : 'ellipse-outline'} size={18} color={active ? colours.blue : colours.muted} />
-                <Text style={[styles.privacyText, active && styles.activePrivacyText]}>{option}</Text>
-              </Pressable>
-            );
-          })}
-        </View>
       </View>
 
       {isPremium ? (
@@ -188,6 +181,9 @@ const styles = StyleSheet.create({
     padding: spacing.md,
     flexDirection: 'row',
     alignItems: 'center',
+    gap: spacing.sm,
+  },
+  demoControls: {
     gap: spacing.sm,
   },
   activePlanText: {

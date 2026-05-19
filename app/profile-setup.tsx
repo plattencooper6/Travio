@@ -29,6 +29,12 @@ export default function ProfileSetupScreen() {
     if (!user) {
       setAuthNotice('Please sign in to continue.');
       router.replace('/login');
+      return;
+    }
+
+    if (user.emailConfirmed === false) {
+      setAuthNotice('Confirm your email to finish setting up Travio.');
+      router.replace('/confirm-email');
     }
   }, [setAuthNotice, user]);
 

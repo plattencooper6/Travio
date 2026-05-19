@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import React, { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { PrimaryButton } from '../components/PrimaryButton';
 import { SavedPlaceList } from '../components/SavedPlaceList';
 import { ScreenContainer } from '../components/ScreenContainer';
@@ -25,10 +25,8 @@ function minutesFromEstimate(place: Attraction) {
 
 export default function SavedScreen() {
   const { user } = useAuth();
-  const { savedAttractions, removeSavedPlace } = useAppData();
+  const { savedAttractions, removeSavedPlace, clearSavedPlaces } = useAppData();
   const [sortMode, setSortMode] = useState<SortMode>('rating');
-  const freeLimit = 10;
-  const limitPercent = Math.min((savedAttractions.length / freeLimit) * 100, 100);
 
   const sortedPlaces = useMemo(() => {
     return [...savedAttractions].sort((a, b) => {
@@ -39,29 +37,37 @@ export default function SavedScreen() {
     });
   }, [savedAttractions, sortMode]);
 
+  const confirmClearSaved = () => {
+    Alert.alert('Clear saved places?', 'This removes every saved place from this account.', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Clear', style: 'destructive', onPress: clearSavedPlaces },
+    ]);
+  };
+
   return (
-    <ScreenContainer showTabs title="Saved places" subtitle="Your right-swiped shortlist for the trip.">
+    <ScreenContainer showTabs title="Saved Places" subtitle="Your map updates automatically when you swipe right.">
       {savedAttractions.length === 0 ? (
         <View style={styles.empty}>
           <View style={styles.emptyIcon}>
             <Ionicons name="heart-outline" size={38} color={colours.blue} />
           </View>
           <Text style={styles.emptyTitle}>No places saved yet.</Text>
-          <Text style={styles.emptyCopy}>Swipe right on attractions in Discover and Travio will turn your favourites into an itinerary.</Text>
+          <Text style={styles.emptyCopy}>Swipe right on attractions in Discover and Travio will add them here.</Text>
           <PrimaryButton title="Go to Discover" onPress={() => router.push('/feed')} icon={<Ionicons name="compass-outline" size={18} color={colours.white} />} />
         </View>
       ) : (
         <>
           <View style={styles.summaryCard}>
             <View>
-              <Text style={styles.summaryLabel}>Trip shortlist</Text>
+              <Text style={styles.summaryLabel}>Saved Places</Text>
               <Text style={styles.summaryValue}>{savedAttractions.length} saved places</Text>
             </View>
             {!user?.isPremium ? (
               <View style={styles.limitWrap}>
-                <Text style={styles.limitText}>{savedAttractions.length}/{freeLimit} free saves</Text>
+                <Text style={styles.limitText}>1/1 free travel plan</Text>
+                <Text style={styles.limitSubtext}>Unlimited saved places on your map.</Text>
                 <View style={styles.limitTrack}>
-                  <View style={[styles.limitFill, { width: `${limitPercent}%` }]} />
+                  <View style={styles.limitFill} />
                 </View>
               </View>
             ) : (
@@ -85,8 +91,8 @@ export default function SavedScreen() {
               );
             })}
           </View>
+          <PrimaryButton title="Clear Saved Places" variant="secondary" onPress={confirmClearSaved} />
           <SavedPlaceList places={sortedPlaces} onRemove={removeSavedPlace} />
-          <PrimaryButton title="Create Itinerary" onPress={() => router.push('/itinerary')} icon={<Ionicons name="map-outline" size={18} color={colours.white} />} />
         </>
       )}
     </ScreenContainer>
@@ -119,6 +125,11 @@ const styles = StyleSheet.create({
     color: 'rgba(255,255,255,0.82)',
     fontWeight: '900',
   },
+  limitSubtext: {
+    color: 'rgba(255,255,255,0.68)',
+    fontWeight: '700',
+    fontSize: 12,
+  },
   limitTrack: {
     height: 8,
     borderRadius: radius.pill,
@@ -127,6 +138,7 @@ const styles = StyleSheet.create({
   },
   limitFill: {
     height: '100%',
+    width: '100%',
     borderRadius: radius.pill,
     backgroundColor: colours.green,
   },

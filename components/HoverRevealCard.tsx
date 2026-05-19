@@ -102,7 +102,7 @@ export function HoverRevealCard({ attraction, onAddToItinerary, onReveal }: Hove
             <Detail label="Best time" value={attraction.bestTimeToVisit} />
             <Detail label="Reviews" value={attraction.reviewSummary} />
           </View>
-          <PrimaryButton title="Add to Itinerary" onPress={() => onAddToItinerary?.(attraction)} />
+          <PrimaryButton title="Save to Map" onPress={() => onAddToItinerary?.(attraction)} />
         </Animated.View>
       </ImageBackground>
     </Pressable>

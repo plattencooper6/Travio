@@ -30,7 +30,7 @@ export default function OnboardingScreen() {
         <View style={styles.heroCopy}>
           <Text style={styles.title}>Find places you actually want to visit.</Text>
           <Text style={styles.copy}>
-            Travio turns destination discovery into a visual feed, then builds your saved places into a clean itinerary.
+            Travio turns destination discovery into a visual feed, then maps your saved places into a clean travel plan.
           </Text>
         </View>
       </ImageBackground>

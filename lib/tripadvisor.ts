@@ -1,5 +1,6 @@
 import { Attraction } from '../types/attraction';
 import { Platform } from 'react-native';
+import { fallbackTravelImage } from './placeImages';
 
 declare const process: {
   env?: {
@@ -9,8 +10,6 @@ declare const process: {
 };
 
 const TRIPADVISOR_BASE_URL = 'https://api.content.tripadvisor.com/api/v1';
-const LOCAL_TRIPADVISOR_PROXY_PATH = '/tripadvisor';
-const LOCAL_TRIPADVISOR_PROXY_PORT = '8787';
 export const TRIPADVISOR_BATCH_SIZE = 10;
 
 type TripadvisorAddress = {
@@ -79,28 +78,21 @@ type TripadvisorReviewResponse = {
   }>;
 };
 
+type TripadvisorLocationBias = {
+  latitude: number;
+  longitude: number;
+  radiusKm?: number;
+};
+
 function getTripadvisorApiKey() {
   return typeof process !== 'undefined' ? process.env?.EXPO_PUBLIC_TRIPADVISOR_API_KEY?.trim() : undefined;
-}
-
-function getLocalhostProxyUrl() {
-  if (Platform.OS !== 'web') return undefined;
-
-  const host = typeof globalThis !== 'undefined'
-    ? (globalThis as { location?: { hostname?: string } }).location?.hostname
-    : undefined;
-
-  if (!host || (host !== 'localhost' && host !== '127.0.0.1')) return undefined;
-
-  return `http://${host}:${LOCAL_TRIPADVISOR_PROXY_PORT}${LOCAL_TRIPADVISOR_PROXY_PATH}`;
 }
 
 function getTripadvisorProxyUrl() {
   const configured = typeof process !== 'undefined'
     ? process.env?.EXPO_PUBLIC_TRIPADVISOR_PROXY_URL?.trim()
     : undefined;
-  const proxyUrl = configured || getLocalhostProxyUrl();
-  return proxyUrl ? proxyUrl.replace(/\/+$/, '') : undefined;
+  return configured ? configured.replace(/\/+$/, '') : undefined;
 }
 
 function getUrlOrigin() {
@@ -110,12 +102,16 @@ function getUrlOrigin() {
 }
 
 function hasTripadvisorAccess() {
-  return Boolean(getTripadvisorProxyUrl() || getTripadvisorApiKey());
+  if (getTripadvisorProxyUrl()) return true;
+  return Platform.OS !== 'web' && Boolean(getTripadvisorApiKey());
 }
 
 function buildUrl(path: string, params: Record<string, string>) {
   const proxyUrl = getTripadvisorProxyUrl();
   const apiKey = getTripadvisorApiKey();
+
+  if (!proxyUrl && Platform.OS === 'web') return null;
+
   const url = proxyUrl
     ? new URL(`${proxyUrl}${path}`, getUrlOrigin())
     : new URL(`${TRIPADVISOR_BASE_URL}${path}`);
@@ -188,13 +184,10 @@ function toNumber(value: string | number | undefined, fallback = 0) {
   return Number.isFinite(parsed) ? parsed : fallback;
 }
 
-function imageForLocation(locationId: string) {
-  return `https://picsum.photos/seed/tripadvisor-${encodeURIComponent(locationId)}/900/1200`;
-}
-
 function mapLocationToAttraction(location: TripadvisorLocation, destination: string): Attraction | null {
   if (!location.location_id || !location.name) return null;
 
+  const category = inferCategory(location);
   const address = formatAddress(location.address_obj, location.address);
   const distanceKm = toNumber(location.distance);
   const distance = distanceKm > 0 ? `${distanceKm.toFixed(1)} km from ${destination}` : `Near ${destination}`;
@@ -202,9 +195,9 @@ function mapLocationToAttraction(location: TripadvisorLocation, destination: str
   return {
     id: `tripadvisor-${location.location_id}`,
     name: location.name,
-    category: inferCategory(location),
-    description: `A Tripadvisor-listed place to consider for ${destination}. Hold the card for address, source and planning details.`,
-    imageUrl: imageForLocation(location.location_id),
+    category,
+    description: `A Tripadvisor-listed place to consider for ${destination}. More details appear after you pause on the card.`,
+    imageUrl: fallbackTravelImage(category),
     rating: 4.2,
     reviewCount: 0,
     address,
@@ -237,14 +230,34 @@ function mapDetailsToAttraction(details: TripadvisorDetailsResponse): Partial<At
   };
 }
 
-export async function searchTripadvisorLocations(query: string, category: 'attractions' = 'attractions') {
+function removeEmptyDetails(details: Partial<Attraction>) {
+  return Object.fromEntries(
+    Object.entries(details).filter(([, value]) => value !== undefined && value !== '')
+  ) as Partial<Attraction>;
+}
+
+export async function searchTripadvisorLocations(
+  query: string,
+  category: 'attractions' = 'attractions',
+  locationBias?: TripadvisorLocationBias
+) {
   const cleanQuery = query.trim();
   if (!cleanQuery || !hasTripadvisorAccess()) return [];
 
-  const result = await getJson<TripadvisorSearchResponse>('/location/search', {
+  const params: Record<string, string> = {
     searchQuery: cleanQuery,
     category,
     language: 'en',
+  };
+
+  if (locationBias) {
+    params.latLong = `${locationBias.latitude},${locationBias.longitude}`;
+    params.radius = String(locationBias.radiusKm ?? 40);
+    params.radiusUnit = 'km';
+  }
+
+  const result = await getJson<TripadvisorSearchResponse>('/location/search', {
+    ...params,
   });
 
   return (result?.data ?? [])
@@ -259,7 +272,7 @@ export async function getTripadvisorLocationDetails(locationId: string): Promise
     currency: 'USD',
   });
 
-  return details ? mapDetailsToAttraction(details) : null;
+  return details ? removeEmptyDetails(mapDetailsToAttraction(details)) : null;
 }
 
 export async function getTripadvisorLocationPhotos(locationId: string) {

@@ -34,8 +34,35 @@ async function setStoredAccounts(accounts: MockAccount[]) {
   await AsyncStorage.setItem(MOCK_ACCOUNTS_KEY, JSON.stringify(accounts));
 }
 
+function normaliseUser(user: User): User {
+  return {
+    ...user,
+    emailConfirmed: user.emailConfirmed ?? true,
+    preferences: user.preferences ?? createDefaultPreferences(),
+  };
+}
+
 async function getAllAccounts() {
-  return [...mockUsers, ...(await getStoredAccounts())];
+  const byEmail = new Map<string, MockAccount>();
+  [...mockUsers, ...(await getStoredAccounts())].forEach((account) => {
+    byEmail.set(normaliseEmail(account.user.email), {
+      ...account,
+      user: normaliseUser(account.user),
+    });
+  });
+
+  return Array.from(byEmail.values());
+}
+
+export function demoConfirmationCodeForEmail(email: string) {
+  const normalized = normaliseEmail(email);
+  let hash = 0;
+
+  for (let index = 0; index < normalized.length; index += 1) {
+    hash = (hash * 31 + normalized.charCodeAt(index)) % 900000;
+  }
+
+  return String(hash + 100000).slice(0, 6);
 }
 
 export async function signUpWithEmail(input: SignUpInput): Promise<User> {
@@ -64,6 +91,7 @@ export async function signUpWithEmail(input: SignUpInput): Promise<User> {
     id: `user-${Date.now()}`,
     name: input.name.trim(),
     email,
+    emailConfirmed: false,
     isPremium: false,
     savedAttractions: [],
     friends: ['friend-mum', 'friend-joe', 'friend-ella'],
@@ -93,18 +121,47 @@ export async function loginWithEmail(input: LoginInput): Promise<User> {
     throw new Error('Invalid email or password.');
   }
 
-  await saveSession(account.user);
-  return account.user;
+  const user = normaliseUser(account.user);
+  await saveSession(user);
+  return user;
 }
 
 export async function updateStoredUser(user: User) {
-  await saveSession(user);
+  const normalised = normaliseUser(user);
+  await saveSession(normalised);
 
   const accounts = await getStoredAccounts();
+  let matchedStoredAccount = false;
   const updated = accounts.map((account) =>
-    normaliseEmail(account.user.email) === normaliseEmail(user.email) ? { ...account, user } : account
+    normaliseEmail(account.user.email) === normaliseEmail(normalised.email)
+      ? ((matchedStoredAccount = true), { ...account, user: normalised })
+      : account
   );
+
+  if (!matchedStoredAccount) {
+    const mockAccount = mockUsers.find((account) => normaliseEmail(account.user.email) === normaliseEmail(normalised.email));
+    if (mockAccount) {
+      updated.push({ ...mockAccount, user: normalised });
+    }
+  }
+
   await setStoredAccounts(updated);
+}
+
+export async function confirmEmailWithCode(user: User, code: string) {
+  const expectedCode = demoConfirmationCodeForEmail(user.email);
+
+  if (code.trim() !== expectedCode) {
+    throw new Error('That confirmation code does not match. Check the code and try again.');
+  }
+
+  const confirmedUser = { ...user, emailConfirmed: true };
+  await updateStoredUser(confirmedUser);
+  return confirmedUser;
+}
+
+export async function resendEmailConfirmation(user: User) {
+  return demoConfirmationCodeForEmail(user.email);
 }
 
 export async function requestPasswordReset(email: string) {
