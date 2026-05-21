@@ -1,4 +1,5 @@
 import { Attraction } from '../types/attraction';
+import { optimizeRouteWithLocationIq } from './locationIq';
 
 export type RouteCoordinates = {
   lat: number;
@@ -18,7 +19,7 @@ export type RouteMapStop = {
 
 export type TransportMode = 'driving' | 'walking' | 'transit';
 
-const googleMapsStopLimit = 10;
+const locationIqRouteStopLimit = 25;
 
 export function buildRouteStops(attractions: Attraction[], optimiseRoute: boolean) {
   const stops = attractions.map(toRouteStop).filter((stop): stop is Omit<RouteMapStop, 'routeIndex' | 'routeStopNumber' | 'routeTotal'> =>
@@ -28,34 +29,36 @@ export function buildRouteStops(attractions: Attraction[], optimiseRoute: boolea
   return withRoutePositions(optimiseRoute ? orderStopsByDistance(stops) : stops);
 }
 
-export function buildGoogleMapsUrl(stops: RouteMapStop[], transportMode: TransportMode) {
+export async function buildRouteStopsWithLocationIq(attractions: Attraction[], optimiseRoute: boolean) {
+  const stops = attractions.map(toRouteStop).filter((stop): stop is Omit<RouteMapStop, 'routeIndex' | 'routeStopNumber' | 'routeTotal'> =>
+    Boolean(stop)
+  );
+
+  if (!optimiseRoute) {
+    return withRoutePositions(stops);
+  }
+
+  const locationIqStops = await optimizeRouteWithLocationIq(stops);
+  return withRoutePositions(locationIqStops ?? orderStopsByDistance(stops));
+}
+
+export function buildLocationIqDirectionsUrl(stops: RouteMapStop[], transportMode: TransportMode) {
   if (!stops.length) {
-    return 'https://www.google.com/maps';
+    return 'https://locationiq.com';
   }
 
   if (stops.length === 1) {
-    return `https://www.google.com/maps/search/?${toQueryString({
-      api: '1',
-      query: formatCoordinate(stops[0].coordinates),
-    })}`;
+    return `https://maps.locationiq.com/#16/${stops[0].coordinates.lat}/${stops[0].coordinates.lng}`;
   }
 
-  const routeStops = stops.slice(0, googleMapsStopLimit);
-  const origin = routeStops[0];
-  const destination = routeStops[routeStops.length - 1];
-  const waypoints = routeStops.slice(1, -1).map((stop) => formatCoordinate(stop.coordinates));
-  const params: Record<string, string> = {
-    api: '1',
-    travelmode: normalizeTransportMode(transportMode),
-    origin: formatCoordinate(origin.coordinates),
-    destination: formatCoordinate(destination.coordinates),
-  };
+  const routeStops = stops.slice(0, locationIqRouteStopLimit);
+  const center = routeCentre(routeStops);
+  const params = toQueryString({
+    profile: normalizeTransportMode(transportMode) === 'walking' ? 'walking' : 'driving',
+    coordinates: routeStops.map((stop) => `${stop.coordinates.lng},${stop.coordinates.lat}`).join(';'),
+  });
 
-  if (waypoints.length) {
-    params.waypoints = waypoints.join('|');
-  }
-
-  return `https://www.google.com/maps/dir/?${toQueryString(params)}`;
+  return `https://maps.locationiq.com/#13/${center.lat}/${center.lng}?${params}`;
 }
 
 export function normalizeTransportMode(value: string): TransportMode {
@@ -73,7 +76,11 @@ export function totalRouteDistance(stops: RouteMapStop[]) {
 }
 
 export function routeStopLimit() {
-  return googleMapsStopLimit;
+  return locationIqRouteStopLimit;
+}
+
+export function routeCoordinates(stops: RouteMapStop[]) {
+  return stops.map((stop) => stop.coordinates);
 }
 
 function toRouteStop(attraction: Attraction): Omit<RouteMapStop, 'routeIndex' | 'routeStopNumber' | 'routeTotal'> | null {
@@ -166,12 +173,15 @@ function toRadians(value: number) {
   return (Number(value) * Math.PI) / 180;
 }
 
-function formatCoordinate(coordinates: RouteCoordinates) {
-  return `${coordinates.lat},${coordinates.lng}`;
-}
-
 function toQueryString(params: Record<string, string>) {
   return Object.entries(params)
     .map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(value)}`)
     .join('&');
+}
+
+function routeCentre(stops: RouteMapStop[]) {
+  return {
+    lat: stops.reduce((total, stop) => total + stop.coordinates.lat, 0) / stops.length,
+    lng: stops.reduce((total, stop) => total + stop.coordinates.lng, 0) / stops.length,
+  };
 }

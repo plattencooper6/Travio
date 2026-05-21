@@ -6,6 +6,8 @@ const path = require('node:path');
 const PORT = Number(process.env.TRIPADVISOR_PROXY_PORT || 8787);
 const API_BASE = 'https://api.content.tripadvisor.com/api/v1';
 const PROXY_PREFIX = '/tripadvisor';
+const TRAVIO_ICON_PNG_BASE64 = 'iVBORw0KGgoAAAANSUhEUgAAAB0AAAAdCAIAAADZ8fBYAAAAJklEQVR42mMQFBShBWIYNXfU3FFzR80dNXfU3FFzR80dNXdQmQsAbFGxZ9zZS5MAAAAASUVORK5CYII=';
+const TRAVIO_LOGO_PNG_BASE64 = 'iVBORw0KGgoAAAANSUhEUgAAAKAAAAAyCAIAAABUA0cyAAAAaElEQVR42u3RoQ0AAAgEsd9/ViQCyRQY0uQmuGa69LhYAFiABViABViABRiwAAuwAAuwAAswYAEWYAEWYAEWYAEGLMACLMACLMACDFiABViABViABRiwAAuwAAuwAAuwAAMWYAEWYN21aEjjKXO+730AAAAASUVORK5CYII=';
 
 function loadEnvFile() {
   const envPath = path.join(process.cwd(), '.env.local');
@@ -29,7 +31,7 @@ function loadEnvFile() {
 
 function setCorsHeaders(response) {
   response.setHeader('Access-Control-Allow-Origin', '*');
-  response.setHeader('Access-Control-Allow-Methods', 'GET,OPTIONS');
+  response.setHeader('Access-Control-Allow-Methods', 'GET,POST,OPTIONS');
   response.setHeader('Access-Control-Allow-Headers', 'Accept,Content-Type');
   response.setHeader('Vary', 'Origin');
 }
@@ -87,6 +89,203 @@ function proxyTripadvisor(request, response, apiKey) {
   upstream.end();
 }
 
+function readJsonBody(request) {
+  return new Promise((resolve, reject) => {
+    let raw = '';
+
+    request.on('data', (chunk) => {
+      raw += chunk;
+      if (raw.length > 1_000_000) {
+        reject(new Error('Request body is too large.'));
+        request.destroy();
+      }
+    });
+
+    request.on('end', () => {
+      if (!raw) {
+        resolve({});
+        return;
+      }
+
+      try {
+        resolve(JSON.parse(raw));
+      } catch {
+        reject(new Error('Invalid JSON body.'));
+      }
+    });
+
+    request.on('error', reject);
+  });
+}
+
+function safeFileName(value) {
+  const cleaned = String(value || '')
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/(^-|-$)/g, '');
+
+  return cleaned || 'travio-trip';
+}
+
+function readTextSecret(value, label) {
+  if (!value) return null;
+  const trimmed = value.trim();
+  const resolvedPath = path.isAbsolute(trimmed) ? trimmed : path.join(process.cwd(), trimmed);
+
+  if (fs.existsSync(resolvedPath)) {
+    return fs.readFileSync(resolvedPath, 'utf8');
+  }
+
+  if (trimmed.includes('-----BEGIN') || trimmed.includes('\\n')) {
+    return trimmed.replace(/\\n/g, '\n');
+  }
+
+  throw new Error(`${label} was provided but the file does not exist.`);
+}
+
+async function buildSignedAppleWalletPass(user, itinerary) {
+  const { Template, constants } = await import('@walletpass/pass-js');
+  const passTypeIdentifier = process.env.APPLE_WALLET_PASS_TYPE_ID?.trim();
+  const teamIdentifier = process.env.APPLE_WALLET_TEAM_ID?.trim();
+  const keyPassword = process.env.APPLE_WALLET_PRIVATE_KEY_PASSWORD || process.env.APPLE_WALLET_KEY_PASSWORD;
+  const templateDir = process.env.APPLE_WALLET_TEMPLATE_DIR?.trim();
+  const allowHttp = process.env.APPLE_WALLET_ALLOW_HTTP === 'true';
+
+  if (!passTypeIdentifier || !teamIdentifier) {
+    throw new Error('Apple Wallet pass signing is not configured. Set APPLE_WALLET_PASS_TYPE_ID and APPLE_WALLET_TEAM_ID.');
+  }
+
+  const template = templateDir
+    ? await Template.load(path.isAbsolute(templateDir) ? templateDir : path.join(process.cwd(), templateDir), keyPassword, { allowHttp })
+    : new Template('generic', {
+        passTypeIdentifier,
+        teamIdentifier,
+        organizationName: 'Travio',
+        description: 'Travio travel pass',
+        logoText: 'Travio',
+        foregroundColor: 'rgb(255,255,255)',
+        backgroundColor: 'rgb(17,17,20)',
+        labelColor: 'rgb(248,244,236)',
+      }, undefined, undefined, { allowHttp });
+
+  template.passTypeIdentifier = passTypeIdentifier;
+  template.teamIdentifier = teamIdentifier;
+
+  if (!templateDir) {
+    await template.images.add('icon', Buffer.from(TRAVIO_ICON_PNG_BASE64, 'base64'), undefined, undefined, false);
+    await template.images.add('logo', Buffer.from(TRAVIO_LOGO_PNG_BASE64, 'base64'), undefined, undefined, false);
+  }
+
+  const combinedPemPath = process.env.APPLE_WALLET_SIGNER_PEM_PATH || process.env.APPLE_WALLET_CERTIFICATE_AND_KEY_PATH;
+  if (combinedPemPath) {
+    await template.loadCertificate(path.isAbsolute(combinedPemPath) ? combinedPemPath : path.join(process.cwd(), combinedPemPath), keyPassword);
+  } else {
+    const certificatePem = readTextSecret(
+      process.env.APPLE_WALLET_CERTIFICATE_PEM || process.env.APPLE_WALLET_CERTIFICATE_PEM_PATH,
+      'APPLE_WALLET_CERTIFICATE_PEM_PATH'
+    );
+    const privateKeyPem = readTextSecret(
+      process.env.APPLE_WALLET_PRIVATE_KEY_PEM || process.env.APPLE_WALLET_PRIVATE_KEY_PEM_PATH,
+      'APPLE_WALLET_PRIVATE_KEY_PEM_PATH'
+    );
+
+    if (!certificatePem || !privateKeyPem) {
+      throw new Error('Apple Wallet certificate is not configured. Set APPLE_WALLET_SIGNER_PEM_PATH, or certificate/private-key PEM env values.');
+    }
+
+    template.setCertificate(certificatePem, keyPassword);
+    template.setPrivateKey(privateKeyPem, keyPassword);
+  }
+
+  const days = Array.isArray(itinerary.days) ? itinerary.days : [];
+  const stops = days.flatMap((day) => (Array.isArray(day.items) ? day.items : [])).slice(0, 6);
+  const pass = template.createPass({
+    serialNumber: `${user.id || 'user'}-${itinerary.id || Date.now()}`,
+    description: `Travio travel pass for ${itinerary.destination || 'your trip'}`,
+    logoText: 'Travio',
+  });
+
+  pass.primaryFields.add({
+    key: 'destination',
+    label: 'Destination',
+    value: itinerary.destination || 'Your trip',
+  });
+  pass.secondaryFields.add({
+    key: 'stops',
+    label: 'Stops',
+    value: String(stops.length),
+  });
+  pass.secondaryFields.add({
+    key: 'created',
+    label: 'Created',
+    value: new Date(itinerary.createdAt || Date.now()).toLocaleDateString(),
+  });
+  stops.slice(0, 3).forEach((item, index) => {
+    pass.auxiliaryFields.add({
+      key: `stop-${index + 1}`,
+      label: item.time || `Stop ${index + 1}`,
+      value: item.placeName || 'Saved place',
+    });
+  });
+  pass.backFields.add({
+    key: 'summary',
+    label: 'Itinerary',
+    value: stops.map((item, index) => `${item.time || `Stop ${index + 1}`}: ${item.placeName || 'Saved place'}`).join('\n') || 'Travio itinerary',
+  });
+  pass.barcodes = [
+    {
+      format: constants.barcodeFormat.QR,
+      message: `travio:${user.id || 'user'}:${itinerary.id || 'itinerary'}`,
+      messageEncoding: 'iso-8859-1',
+    },
+  ];
+
+  const firstStop = stops.find((item) => Number.isFinite(Number(item.latitude)) && Number.isFinite(Number(item.longitude)));
+  if (firstStop) {
+    pass.addLocation({ latitude: Number(firstStop.latitude), longitude: Number(firstStop.longitude) }, firstStop.placeName || 'Travio stop');
+  }
+
+  return {
+    buffer: await pass.asBuffer(),
+    mimeType: constants.PASS_MIME_TYPE,
+  };
+}
+
+async function createAppleWalletPass(request, response) {
+  let body;
+  try {
+    body = await readJsonBody(request);
+  } catch (error) {
+    sendJson(response, 400, { message: error.message });
+    return;
+  }
+
+  if (!body.user?.isPremium) {
+    sendJson(response, 403, { message: 'Apple Wallet exports require Premium.' });
+    return;
+  }
+
+  if (!body.itinerary) {
+    sendJson(response, 400, { message: 'Itinerary is required.' });
+    return;
+  }
+
+  const fileName = `${safeFileName(body.itinerary.destination)}-travio.pkpass`;
+  try {
+    const pass = await buildSignedAppleWalletPass(body.user, body.itinerary);
+    setCorsHeaders(response);
+    response.writeHead(200, {
+      'Content-Type': pass.mimeType,
+      'Content-Disposition': `attachment; filename="${fileName}"`,
+      'Cache-Control': 'no-store',
+    });
+    response.end(pass.buffer);
+  } catch (error) {
+    sendJson(response, 500, { message: error instanceof Error ? error.message : 'Apple Wallet pass generation failed.' });
+  }
+}
+
 loadEnvFile();
 
 const apiKey = process.env.TRIPADVISOR_API_KEY || process.env.EXPO_PUBLIC_TRIPADVISOR_API_KEY;
@@ -107,6 +306,16 @@ const server = http.createServer((request, response) => {
     return;
   }
 
+  if (incomingUrl.pathname === '/apple-wallet/pass') {
+    if (request.method !== 'POST') {
+      sendJson(response, 405, { error: 'Method not allowed.' });
+      return;
+    }
+
+    void createAppleWalletPass(request, response);
+    return;
+  }
+
   if (request.method !== 'GET' || !incomingUrl.pathname.startsWith(PROXY_PREFIX)) {
     sendJson(response, 404, { error: 'Not found.' });
     return;
@@ -121,5 +330,5 @@ const server = http.createServer((request, response) => {
 });
 
 server.listen(PORT, () => {
-  console.log(`Tripadvisor proxy ready on http://localhost:${PORT}${PROXY_PREFIX}`);
+  console.log(`Travio backend ready on http://localhost:${PORT} (${PROXY_PREFIX}, /apple-wallet/pass)`);
 });

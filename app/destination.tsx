@@ -6,6 +6,7 @@ import { Alert, StyleSheet, Text, View } from 'react-native';
 import { DestinationSearch } from '../components/DestinationSearch';
 import { ScreenContainer } from '../components/ScreenContainer';
 import { useAppData } from '../context/AppDataContext';
+import { reverseGeocodeWithLocationIq } from '../lib/locationIq';
 import { colours, radius, softShadow, spacing, typography } from '../styles/theme';
 
 export default function DestinationScreen() {
@@ -17,18 +18,6 @@ export default function DestinationScreen() {
     router.push('/feed');
   };
 
-  const readableLocationName = (place: Location.LocationGeocodedAddress | undefined) => {
-    if (!place) return 'Nearby area';
-
-    const locality = place.city || place.district || place.subregion || place.name;
-    const region = place.region;
-    const country = place.country;
-    const parts = [locality, region && region !== locality ? region : undefined, !region ? country : undefined]
-      .filter(Boolean);
-
-    return parts.length ? parts.join(', ') : 'Nearby area';
-  };
-
   const useCurrentLocation = async () => {
     setLoadingLocation(true);
     try {
@@ -38,10 +27,13 @@ export default function DestinationScreen() {
         return;
       }
       const position = await Location.getCurrentPositionAsync({});
-      const [place] = await Location.reverseGeocodeAsync(position.coords);
-      await selectDestination(readableLocationName(place));
+      const place = await reverseGeocodeWithLocationIq({
+        lat: position.coords.latitude,
+        lng: position.coords.longitude,
+      });
+      await selectDestination(place ?? 'Nearby area');
     } catch {
-      Alert.alert('Failed to load places', 'Travio could not access your location right now.');
+      Alert.alert('Failed to load places', 'Travio could not resolve your location right now.');
     } finally {
       setLoadingLocation(false);
     }

@@ -17,6 +17,7 @@ export function BottomTabBar() {
   const scale = useRef(new Animated.Value(1)).current;
   const collapseTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [expanded, setExpanded] = useState(false);
+  const activeTab = tabs.find((tab) => tab.activePaths.some((path) => pathname.startsWith(path))) ?? tabs[0];
 
   const clearCollapseTimer = useCallback(() => {
     if (collapseTimer.current) {
@@ -74,9 +75,8 @@ export function BottomTabBar() {
         onPress={openNavigation}
         style={styles.miniBar}
       >
-        <Ionicons name="chevron-up" size={18} color={colours.ink} />
-        <View style={styles.miniGrip} />
-        <Text style={styles.miniText}>Menu</Text>
+        <Ionicons name={activeTab.icon} size={17} color={colours.ink} />
+        <Text style={styles.miniText}>{activeTab.label}</Text>
       </Pressable>
     );
   }
@@ -151,12 +151,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: spacing.sm,
     ...shadow,
-  },
-  miniGrip: {
-    width: 54,
-    height: 5,
-    borderRadius: radius.pill,
-    backgroundColor: colours.lineStrong,
   },
   miniText: {
     color: colours.inkSoft,

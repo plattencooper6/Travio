@@ -2,7 +2,7 @@ import { attractionCategories, mockAttractions } from '../data/mockAttractions';
 import { mockFriends } from '../data/mockFriends';
 import { Attraction } from '../types/attraction';
 import { fallbackTravelImage } from './placeImages';
-import { resolveDestinationWithGoogleMaps } from './googleMaps';
+import { resolveDestinationWithLocationIq } from './locationIq';
 import {
   getTripadvisorLocationDetails,
   getTripadvisorLocationPhotos,
@@ -187,7 +187,7 @@ export async function getAttractionsForDestination(
   );
 
   try {
-    const resolvedDestination = await resolveDestinationWithGoogleMaps(destination);
+    const resolvedDestination = await resolveDestinationWithLocationIq(destination);
     const tripadvisorAttractions = await searchTripadvisorLocations(
       resolvedDestination?.formattedAddress ?? destination,
       'attractions',
@@ -213,4 +213,4 @@ export async function getFriendTravelRecommendations() {
 }
 
 // This file is intentionally thin so real data sources can replace the mock layer later.
-// A production app should call a backend that normalises Tripadvisor, Google Places and app data.
+// A production app should call a backend that normalises Tripadvisor, LocationIQ and app data.

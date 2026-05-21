@@ -39,8 +39,8 @@ Mock data lives in `data/mockAttractions.ts` and is loaded through `lib/api.ts`.
 Future real integrations should be routed through a backend or serverless function:
 
 - `lib/tripadvisor.ts` is prepared for Tripadvisor Location Search, Details, Photos and Reviews.
-- `lib/placesFallback.ts` is prepared for Google Places nearby and destination attraction search.
-- Do not put Tripadvisor, Google Places, Stripe or Supabase service keys in the frontend.
+- `lib/locationIq.ts` handles LocationIQ geocoding, reverse geocoding, nearby places, map tiles, routing and route optimisation.
+- Do not hardcode Tripadvisor, LocationIQ, Stripe or Supabase keys in frontend files; load them from environment variables.
 
 ## Supabase Later
 

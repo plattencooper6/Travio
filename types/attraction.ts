@@ -1,4 +1,4 @@
-export type AttractionSource = 'mock' | 'tripadvisor' | 'google_places';
+export type AttractionSource = 'mock' | 'tripadvisor' | 'locationiq_places';
 
 export type Attraction = {
   id: string;
