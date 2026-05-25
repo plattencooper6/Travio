@@ -1,6 +1,6 @@
 import { attractionCategories, mockAttractions } from '../data/mockAttractions';
-import { mockFriends } from '../data/mockFriends';
 import { Attraction } from '../types/attraction';
+import { FriendTravel } from '../types/friendTravel';
 import { fallbackTravelImage } from './placeImages';
 import { resolveDestinationWithLocationIq } from './locationIq';
 import {
@@ -208,9 +208,13 @@ export async function getAttractionsForDestination(
   }
 }
 
-export async function getFriendTravelRecommendations() {
-  return mockFriends;
+export async function getFriendTravelRecommendations(): Promise<FriendTravel[]> {
+  return [];
 }
 
+<<<<<<< Updated upstream
 // This file is intentionally thin so real data sources can replace the mock layer later.
 // A production app should call a backend that normalises Tripadvisor, LocationIQ and app data.
+=======
+// Keep provider wiring here so Tripadvisor, Google Places and account data stay normalised for the UI.
+>>>>>>> Stashed changes

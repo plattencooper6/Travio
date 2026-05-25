@@ -1,182 +1,218 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import { mockUsers } from '../data/mockUsers';
-import { LoginInput, MockAccount, SignUpInput, User } from '../types/user';
+import { Session, User as SupabaseUser } from '@supabase/supabase-js';
+import { LoginInput, SignUpInput, SignUpResult, User, VerifyOtpInput } from '../types/user';
 import { createDefaultPreferences } from './userPreferences';
-import { clearSession, saveSession } from './storage';
+import { assertSupabaseConfigured, supabase } from './supabase';
 
-const MOCK_ACCOUNTS_KEY = 'travio.mockAccounts';
+const DEFAULT_FRIEND_IDS: string[] = [];
 
 export function isValidEmail(email: string) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
-}
-
-export function validatePassword(password: string) {
-  return password.length >= 8;
 }
 
 function normaliseEmail(email: string) {
   return email.trim().toLowerCase();
 }
 
-async function getStoredAccounts() {
-  const raw = await AsyncStorage.getItem(MOCK_ACCOUNTS_KEY);
-  if (!raw) return [];
-
-  try {
-    return JSON.parse(raw) as MockAccount[];
-  } catch {
-    return [];
-  }
+function cleanName(name: string) {
+  return name.trim().replace(/\s+/g, ' ');
 }
 
-async function setStoredAccounts(accounts: MockAccount[]) {
-  // Mock-only credential persistence. Replace this with Supabase Auth before production.
-  await AsyncStorage.setItem(MOCK_ACCOUNTS_KEY, JSON.stringify(accounts));
-}
+function cleanAuthError(error: unknown, fallback: string) {
+  const message = error instanceof Error ? error.message : fallback;
+  const lower = message.toLowerCase();
 
-function normaliseUser(user: User): User {
-  return {
-    ...user,
-    emailConfirmed: user.emailConfirmed ?? true,
-    preferences: user.preferences ?? createDefaultPreferences(),
-  };
-}
-
-async function getAllAccounts() {
-  const byEmail = new Map<string, MockAccount>();
-  [...mockUsers, ...(await getStoredAccounts())].forEach((account) => {
-    byEmail.set(normaliseEmail(account.user.email), {
-      ...account,
-      user: normaliseUser(account.user),
-    });
-  });
-
-  return Array.from(byEmail.values());
-}
-
-export function demoConfirmationCodeForEmail(email: string) {
-  const normalized = normaliseEmail(email);
-  let hash = 0;
-
-  for (let index = 0; index < normalized.length; index += 1) {
-    hash = (hash * 31 + normalized.charCodeAt(index)) % 900000;
+  if (lower.includes('token has expired') || lower.includes('expired')) {
+    return 'That code has expired. Request a new code and try again.';
   }
 
-  return String(hash + 100000).slice(0, 6);
+  if (lower.includes('invalid token') || lower.includes('invalid otp') || lower.includes('otp')) {
+    return 'That code is not correct. Check the 6 digits and try again.';
+  }
+
+  if (lower.includes('rate limit') || lower.includes('too many') || lower.includes('for security purposes')) {
+    return 'Too many code requests. Please wait a moment before trying again.';
+  }
+
+  if (lower.includes('email address not authorized')) {
+    return 'Supabase is not allowed to email this address yet. Configure custom SMTP for real users.';
+  }
+
+  if (lower.includes('signup is disabled')) {
+    return 'New account creation is disabled in Supabase Auth.';
+  }
+
+  return message || fallback;
 }
 
-export async function signUpWithEmail(input: SignUpInput): Promise<User> {
+function assertOtpRequestInput(input: SignUpInput | LoginInput) {
   const email = normaliseEmail(input.email);
+  const name = cleanName(input.name);
 
-  if (!input.name.trim()) {
-    throw new Error('Please enter your full name.');
+  if (!name) {
+    throw new Error('Please enter your name.');
   }
   if (!isValidEmail(email)) {
     throw new Error('Please enter a valid email address.');
   }
-  if (!validatePassword(input.password)) {
-    throw new Error('Password must be at least 8 characters.');
+
+  return { email, name };
+}
+
+function assertOtpCode(input: VerifyOtpInput) {
+  const email = normaliseEmail(input.email);
+  const code = input.code.replace(/\D/g, '').slice(0, 6);
+
+  if (!isValidEmail(email)) {
+    throw new Error('Please enter a valid email address.');
   }
-  if (input.password !== input.confirmPassword) {
-    throw new Error('Passwords do not match.');
+  if (!code) {
+    throw new Error('Enter the 6-digit code from your email.');
+  }
+  if (code.length !== 6) {
+    throw new Error('The code must be exactly 6 digits.');
   }
 
-  const accounts = await getAllAccounts();
-  const exists = accounts.some((account) => normaliseEmail(account.user.email) === email);
-  if (exists) {
-    throw new Error('An account already exists with this email.');
+  return { email, code };
+}
+
+function fallbackNameForUser(user: SupabaseUser) {
+  const metadataName = user.user_metadata?.name;
+  if (typeof metadataName === 'string' && cleanName(metadataName)) {
+    return cleanName(metadataName);
   }
 
-  const user: User = {
-    id: `user-${Date.now()}`,
-    name: input.name.trim(),
-    email,
-    emailConfirmed: false,
-    isPremium: false,
+  return user.email?.split('@')[0] ?? 'Traveller';
+}
+
+async function ensureProfile(authUser: SupabaseUser) {
+  const email = authUser.email ?? '';
+  const fallbackName = fallbackNameForUser(authUser);
+
+  const { data, error } = await supabase
+    .from('TravioTable1')
+    .select('id,name,email,created_at,premium_status')
+    .eq('id', authUser.id)
+    .maybeSingle();
+
+  if (error) {
+    throw new Error('Could not load your Travio profile. Please try again.');
+  }
+
+  if (data) {
+    return data;
+  }
+
+  const { data: createdProfile, error: createError } = await supabase
+    .from('TravioTable1')
+    .insert({
+      id: authUser.id,
+      name: fallbackName,
+      email,
+      premium_status: false,
+    })
+    .select('id,name,email,created_at,premium_status')
+    .single();
+
+  if (createError) {
+    throw new Error('Could not create your Travio profile. Please try again.');
+  }
+
+  return createdProfile;
+}
+
+export async function userFromSession(session: Session): Promise<User> {
+  const authUser = session.user;
+  const profile = await ensureProfile(authUser);
+
+  return {
+    id: authUser.id,
+    name: profile.name,
+    email: profile.email || authUser.email || '',
+    emailConfirmed: true,
+    isPremium: Boolean(profile.premium_status),
     savedAttractions: [],
-    friends: ['friend-mum', 'friend-joe', 'friend-ella'],
+    friends: DEFAULT_FRIEND_IDS,
     preferences: createDefaultPreferences(),
   };
-
-  const storedAccounts = await getStoredAccounts();
-  await setStoredAccounts([...storedAccounts, { user, password: input.password, homeCity: input.homeCity }]);
-  await saveSession(user);
-  return user;
 }
 
-export async function loginWithEmail(input: LoginInput): Promise<User> {
-  const email = normaliseEmail(input.email);
+export async function sendEmailOtp(input: SignUpInput | LoginInput): Promise<SignUpResult> {
+  assertSupabaseConfigured();
+  const { email, name } = assertOtpRequestInput(input);
 
-  if (!isValidEmail(email)) {
-    throw new Error('Please enter a valid email address.');
+  const { error } = await supabase.auth.signInWithOtp({
+    email,
+    options: {
+      shouldCreateUser: true,
+      data: { name },
+    },
+  });
+
+  if (error) {
+    throw new Error(cleanAuthError(error, 'Could not send your Travio code.'));
   }
-  if (!input.password) {
-    throw new Error('Please enter your password.');
-  }
 
-  const accounts = await getAllAccounts();
-  const account = accounts.find((item) => normaliseEmail(item.user.email) === email);
-
-  if (!account || account.password !== input.password) {
-    throw new Error('Invalid email or password.');
-  }
-
-  const user = normaliseUser(account.user);
-  await saveSession(user);
-  return user;
+  return { email, name };
 }
 
-export async function updateStoredUser(user: User) {
-  const normalised = normaliseUser(user);
-  await saveSession(normalised);
-
-  const accounts = await getStoredAccounts();
-  let matchedStoredAccount = false;
-  const updated = accounts.map((account) =>
-    normaliseEmail(account.user.email) === normaliseEmail(normalised.email)
-      ? ((matchedStoredAccount = true), { ...account, user: normalised })
-      : account
-  );
-
-  if (!matchedStoredAccount) {
-    const mockAccount = mockUsers.find((account) => normaliseEmail(account.user.email) === normaliseEmail(normalised.email));
-    if (mockAccount) {
-      updated.push({ ...mockAccount, user: normalised });
-    }
-  }
-
-  await setStoredAccounts(updated);
+export async function signUpWithEmail(input: SignUpInput): Promise<SignUpResult> {
+  return sendEmailOtp(input);
 }
 
-export async function confirmEmailWithCode(user: User, code: string) {
-  const expectedCode = demoConfirmationCodeForEmail(user.email);
-
-  if (code.trim() !== expectedCode) {
-    throw new Error('That confirmation code does not match. Check the code and try again.');
-  }
-
-  const confirmedUser = { ...user, emailConfirmed: true };
-  await updateStoredUser(confirmedUser);
-  return confirmedUser;
+export async function loginWithEmail(input: LoginInput): Promise<SignUpResult> {
+  return sendEmailOtp(input);
 }
 
-export async function resendEmailConfirmation(user: User) {
-  return demoConfirmationCodeForEmail(user.email);
-}
+export async function verifyEmailOtp(input: VerifyOtpInput): Promise<User> {
+  assertSupabaseConfigured();
+  const { email, code } = assertOtpCode(input);
 
-export async function requestPasswordReset(email: string) {
-  if (!isValidEmail(email)) {
-    throw new Error('Please enter a valid email address.');
+  const { data, error } = await supabase.auth.verifyOtp({
+    email,
+    token: code,
+    type: 'email',
+  });
+
+  if (error || !data.session) {
+    throw new Error(cleanAuthError(error, 'Could not verify your code.'));
   }
 
-  return 'If an account exists, password reset instructions will be sent.';
+  return userFromSession(data.session);
+}
+
+export async function refreshCurrentUser() {
+  assertSupabaseConfigured();
+  const { data: sessionData } = await supabase.auth.getSession();
+  const currentSession = sessionData.session;
+
+  if (!currentSession) {
+    return null;
+  }
+
+  const { data, error } = await supabase.auth.refreshSession();
+  if (error && !currentSession) {
+    throw new Error(cleanAuthError(error, 'Could not refresh session.'));
+  }
+
+  return userFromSession(data.session ?? currentSession);
+}
+
+export async function updateProfileFromUser(user: User) {
+  assertSupabaseConfigured();
+  const nextName = cleanName(user.name) || 'Traveller';
+
+  const { error } = await supabase.from('TravioTable1').update({ name: nextName }).eq('id', user.id);
+
+  if (error) {
+    throw new Error('Could not save your profile changes.');
+  }
 }
 
 export async function logoutUser() {
-  await clearSession();
-}
+  assertSupabaseConfigured();
+  const { error } = await supabase.auth.signOut();
 
-// Future Supabase Auth:
-// 1. Create a Supabase client with the public anon key only.
-// 2. Replace loginWithEmail/signUpWithEmail with supabase.auth.signInWithPassword/signUp.
-// 3. Keep service role keys and third-party API keys inside backend/serverless functions.
+  if (error) {
+    throw new Error(cleanAuthError(error, 'Could not log out.'));
+  }
+}

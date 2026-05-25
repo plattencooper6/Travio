@@ -5,13 +5,32 @@ import { Attraction } from '../types/attraction';
 import { Itinerary } from '../types/itinerary';
 import { User } from '../types/user';
 import { UserPreferences } from '../types/preferences';
-import { deleteRemoteState, getRemoteState, saveRemoteState } from './supabaseRest';
+import { deleteRemoteState, getRemoteState, isSupabaseRestConfigured, saveRemoteState } from './supabaseRest';
 
 const SESSION_KEY = 'travio.session';
 const SAVED_ATTRACTIONS_KEY = 'travio.savedAttractions';
 const ITINERARIES_KEY = 'travio.itineraries';
 const USER_PREFERENCES_KEY = 'travio.userPreferences';
 const SELECTED_DESTINATION_KEY = 'travio.selectedDestination';
+const PREMIUM_INTRO_KEY = 'travio.premiumIntro';
+
+type SaveStateOptions = {
+  requireRemote?: boolean;
+  errorMessage?: string;
+};
+
+export type PremiumIntroState = {
+  introSeen: boolean;
+  discountSeen: boolean;
+  premiumUnlocked: boolean;
+  updatedAt?: string;
+};
+
+const defaultPremiumIntroState: PremiumIntroState = {
+  introSeen: false,
+  discountSeen: false,
+  premiumUnlocked: false,
+};
 
 function scopedStateKey(key: string, userId?: string) {
   return userId ? `${key}.${userId}` : key;
@@ -62,10 +81,25 @@ function dedupeAttractions(attractions: Attraction[]) {
   });
 }
 
-async function saveJsonState(key: string, value: unknown, userId?: string) {
+async function saveJsonState(key: string, value: unknown, userId?: string, options: SaveStateOptions = {}) {
   const stateKey = scopedStateKey(key, userId);
+
+  if (options.requireRemote) {
+    if (!userId || !isSupabaseRestConfigured()) {
+      throw new Error(options.errorMessage ?? 'Could not sync your account data. Please try again.');
+    }
+
+    const remoteSaved = await saveRemoteState(stateKey, value, userId);
+    if (!remoteSaved) {
+      throw new Error(options.errorMessage ?? 'Could not sync your account data. Please try again.');
+    }
+
+    await AsyncStorage.setItem(stateKey, JSON.stringify(value));
+    return;
+  }
+
   await AsyncStorage.setItem(stateKey, JSON.stringify(value));
-  void saveRemoteState(stateKey, value);
+  void saveRemoteState(stateKey, value, userId);
 }
 
 async function getJsonState<T>(key: string, fallback: T, userId?: string) {
@@ -73,7 +107,7 @@ async function getJsonState<T>(key: string, fallback: T, userId?: string) {
   const localRaw = await AsyncStorage.getItem(stateKey);
   if (localRaw) return parseJson<T>(localRaw, fallback);
 
-  const remote = await getRemoteState<T>(stateKey);
+  const remote = await getRemoteState<T>(stateKey, userId);
   if (remote !== undefined) {
     await AsyncStorage.setItem(stateKey, JSON.stringify(remote));
     return remote;
@@ -85,13 +119,13 @@ async function getJsonState<T>(key: string, fallback: T, userId?: string) {
 async function removeJsonState(key: string, userId?: string) {
   const stateKey = scopedStateKey(key, userId);
   await AsyncStorage.removeItem(stateKey);
-  void deleteRemoteState(stateKey);
+  void deleteRemoteState(stateKey, userId);
 }
 
 async function saveStringState(key: string, value: string, userId?: string) {
   const stateKey = scopedStateKey(key, userId);
   await AsyncStorage.setItem(stateKey, value);
-  void saveRemoteState(stateKey, value);
+  void saveRemoteState(stateKey, value, userId);
 }
 
 async function getStringState(key: string, userId?: string) {
@@ -99,7 +133,7 @@ async function getStringState(key: string, userId?: string) {
   const local = await AsyncStorage.getItem(stateKey);
   if (local) return local;
 
-  const remote = await getRemoteState<string>(stateKey);
+  const remote = await getRemoteState<string>(stateKey, userId);
   if (remote !== undefined) {
     await AsyncStorage.setItem(stateKey, remote);
     return remote;
@@ -147,7 +181,10 @@ export async function clearSavedAttractions(userId?: string) {
 export async function saveItinerary(itinerary: Itinerary, userId?: string) {
   const itineraries = await getItineraries(userId);
   const next = [itinerary, ...itineraries.filter((item) => item.id !== itinerary.id)];
-  await saveJsonState(ITINERARIES_KEY, next, userId);
+  await saveJsonState(ITINERARIES_KEY, next, userId, {
+    requireRemote: Boolean(userId),
+    errorMessage: 'Could not save this travel plan to your account. Please try again.',
+  });
   return next;
 }
 
@@ -180,4 +217,37 @@ export async function getSelectedDestination(userId?: string) {
 
 export async function clearSelectedDestination(userId?: string) {
   await removeJsonState(SELECTED_DESTINATION_KEY, userId);
+}
+
+function normalisePremiumIntroState(value: Partial<PremiumIntroState> | null | undefined): PremiumIntroState {
+  return {
+    introSeen: Boolean(value?.introSeen),
+    discountSeen: Boolean(value?.discountSeen),
+    premiumUnlocked: Boolean(value?.premiumUnlocked),
+    updatedAt: value?.updatedAt,
+  };
+}
+
+export async function getPremiumIntroState(userId?: string) {
+  if (!userId) return defaultPremiumIntroState;
+  const stored = await getJsonState<PremiumIntroState>(PREMIUM_INTRO_KEY, defaultPremiumIntroState, userId);
+  return normalisePremiumIntroState(stored);
+}
+
+export async function savePremiumIntroState(
+  state: PremiumIntroState,
+  userId?: string,
+  options: SaveStateOptions = {}
+) {
+  const next = normalisePremiumIntroState({
+    ...state,
+    updatedAt: new Date().toISOString(),
+  });
+
+  await saveJsonState(PREMIUM_INTRO_KEY, next, userId, {
+    ...options,
+    errorMessage: options.errorMessage ?? 'Could not save your Premium access. Please try again.',
+  });
+
+  return next;
 }

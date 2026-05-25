@@ -8,8 +8,8 @@ import {
   View,
   ViewStyle,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { BottomTabBar } from './BottomTabBar';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { BOTTOM_TAB_BAR_HEIGHT, BottomTabBar } from './BottomTabBar';
 import { colours, spacing, typography } from '../styles/theme';
 
 type ScreenContainerProps = {
@@ -29,8 +29,13 @@ export function ScreenContainer({
   scroll = true,
   contentStyle,
 }: ScreenContainerProps) {
+  const insets = useSafeAreaInsets();
+  const tabPadding = showTabs
+    ? BOTTOM_TAB_BAR_HEIGHT + Math.max(insets.bottom, spacing.sm) + spacing.xl
+    : spacing.xxl;
+
   const body = (
-    <View style={[styles.content, showTabs && styles.tabPadding, contentStyle]}>
+    <View style={[styles.content, { paddingBottom: tabPadding }, contentStyle]}>
       {title ? <Text style={styles.title}>{title}</Text> : null}
       {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
       {children}
@@ -38,7 +43,7 @@ export function ScreenContainer({
   );
 
   return (
-    <SafeAreaView style={styles.safeArea}>
+    <SafeAreaView edges={['top', 'left', 'right']} style={styles.safeArea}>
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={styles.keyboard}
@@ -71,11 +76,7 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingHorizontal: spacing.xl,
     paddingTop: spacing.xl,
-    paddingBottom: spacing.xxl,
     gap: spacing.lg,
-  },
-  tabPadding: {
-    paddingBottom: 116,
   },
   title: {
     ...typography.h1,

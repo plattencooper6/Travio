@@ -1,7 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
+<<<<<<< Updated upstream
 import * as Location from 'expo-location';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
+=======
+>>>>>>> Stashed changes
 import { router } from 'expo-router';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -24,9 +27,12 @@ import {
 import { PrimaryButton } from '../components/PrimaryButton';
 import { ScreenContainer } from '../components/ScreenContainer';
 import { useAppData } from '../context/AppDataContext';
+<<<<<<< Updated upstream
 import { useAuth } from '../context/AuthContext';
 import { requestAppleWalletPass, writeAppleWalletPassFile } from '../lib/appleWalletPass';
 import { buildSavedItinerary, generateItinerary, itineraryToHtml, itineraryToText } from '../lib/itineraryGenerator';
+=======
+>>>>>>> Stashed changes
 import { fallbackTravelImage, locationLabelForAttraction, reliableAttractionImage } from '../lib/placeImages';
 import { buildLocationIqTileUrl, getLocationIqDirections, LocationIqCoordinates, LocationIqRoute } from '../lib/locationIq';
 import {
@@ -40,7 +46,6 @@ import {
   TransportMode,
 } from '../lib/routeMap';
 import { Attraction } from '../types/attraction';
-import { Itinerary } from '../types/itinerary';
 import { colours, radius, softShadow, spacing, typography } from '../styles/theme';
 
 const transportModeOptions: Array<{ value: TransportMode; label: string; icon: keyof typeof Ionicons.glyphMap }> = [
@@ -49,6 +54,7 @@ const transportModeOptions: Array<{ value: TransportMode; label: string; icon: k
   { value: 'transit', label: 'Transit', icon: 'train-outline' },
 ];
 
+<<<<<<< Updated upstream
 const FREE_ITINERARY_LIMIT = 1;
 type SortMode = 'closest' | 'day' | 'saved';
 type ItineraryOption = {
@@ -104,6 +110,16 @@ export default function MapScreen() {
       return isPremium ? [savedOption, ...generatedOptions] : [generatedOptions[0] ?? savedOption];
     },
     [destination, isPremium, itineraries, savedTravelPlan]
+=======
+export default function MapScreen() {
+  const { savedAttractions, selectedDestination, removeSavedPlace } = useAppData();
+  const [transportMode, setTransportMode] = useState<TransportMode>('driving');
+  const [useOptimisedRoute, setUseOptimisedRoute] = useState(true);
+  const destination = selectedDestination || 'your trip';
+  const routeStops = useMemo(
+    () => buildRouteStops(savedAttractions, useOptimisedRoute),
+    [savedAttractions, useOptimisedRoute]
+>>>>>>> Stashed changes
   );
   const selectedOption = itineraryOptions.find((option) => option.id === selectedItineraryId) ?? itineraryOptions[0];
   const selectedAttractions = useMemo(
@@ -189,34 +205,6 @@ export default function MapScreen() {
     };
   }, [sortMode]);
 
-  const createGeneratedItinerary = async () => {
-    if (!savedAttractions.length) {
-      Alert.alert('Save places first', 'Swipe right on a few places in Discover before generating a travel plan.');
-      return;
-    }
-
-    if (freeLimitReached) {
-      Alert.alert('Premium required', 'Free accounts can generate one travel plan. Activate Premium for unlimited plans.', [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'Open Premium', onPress: () => router.push('/premium') },
-      ]);
-      return;
-    }
-
-    const itinerary = generateItinerary(destination, savedAttractions, {
-      numberOfDays: isPremium ? 3 : 1,
-      startTime: '09:00',
-      travelPace: preferences.preferredTravelPace,
-    });
-
-    try {
-      await addItinerary(itinerary);
-      Alert.alert('Travel plan generated', `${itinerary.days.length} day plan saved for ${destination}.`);
-    } catch (caught) {
-      Alert.alert('Could not save travel plan', caught instanceof Error ? caught.message : 'Try again in a moment.');
-    }
-  };
-
   const openDirections = async () => {
     if (!routeStops.length) {
       Alert.alert('No map pins', 'Saved places need coordinates before Travio can open a route.');
@@ -230,6 +218,7 @@ export default function MapScreen() {
     }
   };
 
+<<<<<<< Updated upstream
   const download = async () => {
     if (!selectedAttractions.length) return;
     if (!user?.isPremium) {
@@ -613,6 +602,24 @@ function PlacesList({
             >
               <Text style={[styles.sortToggleText, active && styles.sortToggleTextActive]} numberOfLines={1}>
                 {option.label}
+=======
+  const subtitle = savedAttractions.length
+    ? `${destination} - ${savedAttractions.length} saved places.`
+    : `${destination} - Save places from Discover to see them on your map.`;
+
+  return (
+    <ScreenContainer showTabs title="Map" subtitle={subtitle}>
+      {savedAttractions.length === 0 ? (
+        <EmptyMap destination={destination} />
+      ) : (
+        <>
+          <View style={styles.summaryCard}>
+            <View>
+              <Text style={styles.summaryLabel}>Selected destination</Text>
+              <Text style={styles.summaryTitle}>{destination}</Text>
+              <Text style={styles.summaryCopy}>
+                Saved places appear as pins below. Drag the map to move around.
+>>>>>>> Stashed changes
               </Text>
             </Pressable>
           );
@@ -636,6 +643,7 @@ function PlacesList({
   );
 }
 
+<<<<<<< Updated upstream
 function PlaceSection({
   section,
   onRemovePlace,
@@ -804,60 +812,27 @@ function AppleWalletPremiumModal({
         </Animated.View>
       </View>
     </Modal>
-  );
-}
+=======
+          <RouteMapCard
+            stops={routeStops}
+            places={savedAttractions}
+            transportMode={transportMode}
+            useOptimisedRoute={useOptimisedRoute}
+            onOpenDirections={openDirections}
+            onTransportModeChange={setTransportMode}
+            onToggleRouteOrder={() => setUseOptimisedRoute((current) => !current)}
+            onRemovePlace={removeSavedPlace}
+          />
 
-function GeneratedPlansCard({
-  itineraries,
-  isPremium,
-  freeLimitReached,
-  onGenerate,
-}: {
-  itineraries: Itinerary[];
-  isPremium: boolean;
-  freeLimitReached: boolean;
-  onGenerate: () => void;
-}) {
-  const recentPlans = itineraries.slice(0, 3);
-
-  return (
-    <View style={styles.generatedCard}>
-      <View style={styles.generatedHeader}>
-        <View style={styles.generatedIcon}>
-          <Ionicons name="sparkles-outline" size={22} color={colours.blue} />
-        </View>
-        <View style={styles.generatedBody}>
-          <Text style={styles.generatedTitle}>Generated travel plans</Text>
-          <Text style={styles.generatedCopy}>
-            {isPremium
-              ? `${itineraries.length} plans saved. Premium has no travel-plan limit.`
-              : `${Math.min(itineraries.length, FREE_ITINERARY_LIMIT)}/${FREE_ITINERARY_LIMIT} free plan used.`}
-          </Text>
-        </View>
-      </View>
-
-      <PrimaryButton
-        title={freeLimitReached ? 'Upgrade for More Plans' : 'Generate Travel Plan'}
-        onPress={freeLimitReached ? () => router.push('/premium') : onGenerate}
-        icon={<Ionicons name={freeLimitReached ? 'diamond-outline' : 'map-outline'} size={18} color={colours.white} />}
-      />
-
-      {recentPlans.length ? (
-        <View style={styles.planList}>
-          {recentPlans.map((plan) => (
-            <View key={plan.id} style={styles.planRow}>
-              <Ionicons name="document-text-outline" size={17} color={colours.blue} />
-              <View style={styles.planRowBody}>
-                <Text style={styles.planTitle}>{plan.destination}</Text>
-                <Text style={styles.planMeta}>
-                  {plan.days.length} day{plan.days.length === 1 ? '' : 's'} - {new Date(plan.createdAt).toLocaleDateString()}
-                </Text>
-              </View>
-            </View>
-          ))}
-        </View>
-      ) : null}
-    </View>
+          <View style={styles.placeList}>
+            {savedAttractions.map((place, index) => (
+              <MapPlaceCard key={place.id} place={place} index={index} />
+            ))}
+          </View>
+        </>
+      )}
+    </ScreenContainer>
+>>>>>>> Stashed changes
   );
 }
 
@@ -1734,6 +1709,7 @@ function formatDuration(durationSeconds: number) {
 }
 
 const styles = StyleSheet.create({
+<<<<<<< Updated upstream
   mapPageContent: {
     gap: spacing.md,
     paddingTop: spacing.lg,
@@ -2168,6 +2144,8 @@ const styles = StyleSheet.create({
     lineHeight: 19,
     fontWeight: '700',
   },
+=======
+>>>>>>> Stashed changes
   summaryCard: {
     borderRadius: radius.xl,
     backgroundColor: colours.ink,
@@ -2205,69 +2183,6 @@ const styles = StyleSheet.create({
   summaryPillText: {
     color: colours.green,
     fontWeight: '900',
-  },
-  generatedCard: {
-    borderRadius: radius.xl,
-    backgroundColor: colours.white,
-    borderWidth: 1,
-    borderColor: colours.line,
-    padding: spacing.lg,
-    gap: spacing.md,
-    ...softShadow,
-  },
-  generatedHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-  },
-  generatedIcon: {
-    width: 50,
-    height: 50,
-    borderRadius: 25,
-    backgroundColor: colours.blueSoft,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  generatedBody: {
-    flex: 1,
-    gap: spacing.xs,
-  },
-  generatedTitle: {
-    color: colours.ink,
-    fontSize: 18,
-    fontWeight: '900',
-  },
-  generatedCopy: {
-    color: colours.muted,
-    lineHeight: 19,
-    fontWeight: '700',
-  },
-  planList: {
-    gap: spacing.sm,
-  },
-  planRow: {
-    minHeight: 54,
-    borderRadius: radius.md,
-    backgroundColor: colours.surface,
-    borderWidth: 1,
-    borderColor: colours.line,
-    paddingHorizontal: spacing.md,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-  },
-  planRowBody: {
-    flex: 1,
-    gap: 2,
-  },
-  planTitle: {
-    color: colours.ink,
-    fontWeight: '900',
-  },
-  planMeta: {
-    color: colours.muted,
-    fontSize: 12,
-    fontWeight: '700',
   },
   emptyMapCard: {
     borderRadius: radius.xl,
@@ -2834,6 +2749,7 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '900',
   },
+<<<<<<< Updated upstream
   exportCard: {
     borderRadius: radius.xl,
     backgroundColor: colours.white,
@@ -3032,6 +2948,8 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     lineHeight: 20,
   },
+=======
+>>>>>>> Stashed changes
   empty: {
     alignItems: 'center',
     justifyContent: 'center',

@@ -1,76 +1,105 @@
 import { Ionicons } from '@expo/vector-icons';
-import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
-import { FriendTravelCard } from '../components/FriendTravelCard';
+import React, { useState } from 'react';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { PrimaryButton } from '../components/PrimaryButton';
 import { ScreenContainer } from '../components/ScreenContainer';
-import { mockFriends } from '../data/mockFriends';
 import { useAuth } from '../context/AuthContext';
 import { colours, elevatedShadow, radius, softShadow, spacing, typography } from '../styles/theme';
 
 const premiumBenefits = [
+<<<<<<< Updated upstream
   { icon: 'map' as const, title: 'Unlimited travel plans', copy: 'Plan more than one trip or create multiple versions for the same destination.' },
   { icon: 'wallet' as const, title: 'Apple Wallet travel passes', copy: 'Keep your itinerary ready in Apple Wallet for faster access during trips.' },
   { icon: 'download' as const, title: 'Export/download PDF', copy: 'Save a clean PDF version of your travel plan for sharing or offline use.' },
   { icon: 'sparkles' as const, title: 'Smarter map planning', copy: 'Turn saved places into more useful plans as Travio grows.' },
   { icon: 'people' as const, title: 'Friends and family recommendations', copy: 'Use trusted travel signals to surface places people close to you liked.' },
   { icon: 'navigate' as const, title: 'Advanced route planning later', copy: 'Future route planning for time, distance and opening hours.' },
+=======
+  { icon: 'calendar' as const, title: 'Unlimited itineraries', copy: 'Create more trip plans and compare different versions for the same destination.' },
+  { icon: 'share-outline' as const, title: 'Export and share plans', copy: 'Send clean travel plan PDFs through the native share sheet.' },
+  { icon: 'sparkles' as const, title: 'Smarter plan generation', copy: 'Use saved places, area grouping and travel order to shape each itinerary.' },
+  { icon: 'map' as const, title: 'Premium map features', copy: 'Unlock richer planning tools around saved places and route previews.' },
+  { icon: 'people' as const, title: 'Future group recommendations', copy: 'Prepare for friends and family travel signals as Travio grows.' },
+>>>>>>> Stashed changes
 ];
 
 export default function PremiumScreen() {
-  const { user, updateUser } = useAuth();
+  const { user, unlockPremiumAccess } = useAuth();
+  const [loading, setLoading] = useState(false);
+  const [message, setMessage] = useState('');
+  const [error, setError] = useState('');
   const isPremium = Boolean(user?.isPremium);
 
-  const setPremium = async (enabled: boolean) => {
-    await updateUser((current) => ({ ...current, isPremium: enabled }));
+  const buyPremium = async () => {
+    setMessage('');
+    setError('');
+    setLoading(true);
+
+    try {
+      await unlockPremiumAccess();
+      setMessage('Premium is active on this account.');
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Could not unlock Premium. Please try again.');
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
     <ScreenContainer
       showTabs
       title="Travio Premium"
-      subtitle="Clear premium extras for planning, exporting and smarter recommendations."
+      subtitle="More planning power for trips with more moving parts."
     >
       <View style={styles.hero}>
         <View style={styles.heroPill}>
           <Ionicons name="diamond" size={15} color={colours.white} />
-          <Text style={styles.heroPillText}>{isPremium ? 'Premium active' : 'Premium preview'}</Text>
+          <Text style={styles.heroPillText}>{isPremium ? 'Premium active' : 'Premium plan'}</Text>
         </View>
-        <Text style={styles.heroTitle}>Plan more trips with fewer limits.</Text>
+        <Text style={styles.heroTitle}>{isPremium ? 'You have Travio Premium.' : 'Plan and share every trip.'}</Text>
         <Text style={styles.heroCopy}>
+<<<<<<< Updated upstream
           Free includes one generated travel plan with unlimited saved places. Premium adds unlimited plans, Apple Wallet passes, export and smarter map tools.
+=======
+          Unlimited itineraries, cleaner exports, smarter planning and premium map features.
+>>>>>>> Stashed changes
         </Text>
-        <View style={styles.demoControls}>
-          <PrimaryButton
-            title={isPremium ? 'Premium Is On' : 'Activate Premium Demo'}
-            onPress={() => setPremium(true)}
-            disabled={isPremium}
-            icon={<Ionicons name={isPremium ? 'checkmark-circle-outline' : 'arrow-up-circle-outline'} size={18} color={colours.white} />}
-          />
-          <PrimaryButton
-            title="Deactivate Premium"
-            onPress={() => setPremium(false)}
-            disabled={!isPremium}
-            variant="secondary"
-            icon={<Ionicons name="close-circle-outline" size={18} color={colours.ink} />}
-          />
+        <View style={styles.priceRow}>
+          <Text style={styles.price}>$8/month</Text>
+          <Text style={styles.priceCopy}>You will not be charged today. Premium access starts immediately.</Text>
         </View>
-        <View style={styles.activePlan}>
-          <Ionicons name={isPremium ? 'checkmark-circle' : 'information-circle-outline'} size={19} color={isPremium ? colours.green : colours.blue} />
-          <Text style={styles.activePlanText}>
-            {isPremium ? 'Premium demo mode is enabled.' : 'Free demo mode is active with one generated travel plan.'}
-          </Text>
-        </View>
+        {message ? <Text style={styles.success}>{message}</Text> : null}
+        {error ? <Text style={styles.error}>{error}</Text> : null}
+        {isPremium ? (
+          <View style={styles.activePlan}>
+            <Ionicons name="checkmark-circle" size={20} color={colours.green} />
+            <Text style={styles.activePlanText}>Premium features are ready to use.</Text>
+          </View>
+        ) : (
+          <PrimaryButton
+            title="Buy Premium"
+            onPress={buyPremium}
+            loading={loading}
+            icon={<Ionicons name="diamond-outline" size={18} color={colours.white} />}
+          />
+        )}
+        {loading ? <ActivityIndicator color={colours.white} /> : null}
       </View>
 
       <View style={styles.compareCard}>
-        <Text style={styles.sectionTitle}>Free vs Premium</Text>
+        <Text style={styles.sectionTitle}>What Premium includes</Text>
         <TierRow label="Saved places" free="Unlimited" premium="Unlimited" />
         <TierRow label="Travel plans" free="1" premium="Unlimited" />
+<<<<<<< Updated upstream
         <TierRow label="Apple Wallet passes" free="Premium" premium="Included" />
         <TierRow label="Export/download" free="Premium" premium="Included" />
         <TierRow label="Smarter planning" free="Basic" premium="Included" />
         <TierRow label="Friend/family signals" free="Preview" premium="Included" />
+=======
+        <TierRow label="Export and share" free="Upgrade" premium="Included" />
+        <TierRow label="Smarter planning" free="Standard" premium="Included" />
+        <TierRow label="Premium map tools" free="Limited" premium="Included" />
+>>>>>>> Stashed changes
       </View>
 
       <View style={styles.benefitGrid}>
@@ -78,35 +107,6 @@ export default function PremiumScreen() {
           <BenefitCard key={benefit.title} {...benefit} />
         ))}
       </View>
-
-      <View style={styles.mapCard}>
-        <View style={styles.mapIcon}>
-          <Ionicons name="map-outline" size={34} color={isPremium ? colours.blue : colours.muted} />
-        </View>
-        <Text style={styles.mapTitle}>Travel Map</Text>
-        <Text style={styles.mapCopy}>
-          {isPremium
-            ? 'Premium mock map: friend trip pins and saved-place clusters will appear here.'
-            : 'Upgrade to Premium to see where friends and family have travelled.'}
-        </Text>
-      </View>
-
-      {isPremium ? (
-        <View style={styles.friendList}>
-          <Text style={styles.sectionTitle}>Trusted recommendations</Text>
-          {mockFriends.map((friend) => (
-            <FriendTravelCard key={friend.id} friend={friend} />
-          ))}
-        </View>
-      ) : (
-        <View style={styles.locked}>
-          <Ionicons name="lock-closed-outline" size={24} color={colours.blue} />
-          <Text style={styles.lockedTitle}>Friend recommendations are ready when you upgrade.</Text>
-          <Text style={styles.lockedCopy}>
-            Example signals: Mum recommended the Eiffel Tower, Joe saved Shibuya Crossing, and Ella liked Burleigh Heads.
-          </Text>
-        </View>
-      )}
     </ScreenContainer>
   );
 }
@@ -133,7 +133,7 @@ function BenefitCard({
   return (
     <View style={styles.benefitCard}>
       <View style={styles.benefitIcon}>
-        <Ionicons name={icon} size={21} color={colours.blue} />
+        <Ionicons name={icon} size={21} color={colours.ink} />
       </View>
       <Text style={styles.benefitTitle}>{title}</Text>
       <Text style={styles.benefitCopy}>{copy}</Text>
@@ -175,6 +175,19 @@ const styles = StyleSheet.create({
     lineHeight: 22,
     fontWeight: '700',
   },
+  priceRow: {
+    gap: spacing.xs,
+  },
+  price: {
+    color: colours.white,
+    fontSize: 34,
+    lineHeight: 38,
+    fontWeight: '900',
+  },
+  priceCopy: {
+    color: 'rgba(255,255,255,0.68)',
+    fontWeight: '700',
+  },
   activePlan: {
     borderRadius: radius.lg,
     backgroundColor: 'rgba(23,156,117,0.16)',
@@ -185,17 +198,23 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.sm,
   },
-  demoControls: {
-    gap: spacing.sm,
-  },
   activePlanText: {
     flex: 1,
     color: colours.white,
     fontWeight: '900',
   },
-  devNote: {
-    color: 'rgba(255,255,255,0.58)',
-    fontSize: 12,
+  success: {
+    color: colours.green,
+    backgroundColor: colours.greenSoft,
+    borderRadius: radius.md,
+    padding: spacing.md,
+    fontWeight: '900',
+  },
+  error: {
+    color: colours.coral,
+    backgroundColor: '#FFF3F1',
+    borderRadius: radius.md,
+    padding: spacing.md,
     fontWeight: '800',
   },
   compareCard: {
@@ -210,11 +229,6 @@ const styles = StyleSheet.create({
   sectionTitle: {
     ...typography.h2,
     color: colours.ink,
-  },
-  sectionCopy: {
-    color: colours.muted,
-    lineHeight: 20,
-    fontWeight: '700',
   },
   tierRow: {
     minHeight: 44,
@@ -231,14 +245,14 @@ const styles = StyleSheet.create({
     fontWeight: '900',
   },
   freeValue: {
-    minWidth: 70,
+    minWidth: 72,
     color: colours.muted,
     fontWeight: '800',
     textAlign: 'center',
   },
   premiumValue: {
     minWidth: 92,
-    color: colours.blue,
+    color: colours.ink,
     fontWeight: '900',
     textAlign: 'right',
   },
@@ -258,7 +272,7 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: colours.blueSoft,
+    backgroundColor: colours.creamDeep,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -268,86 +282,6 @@ const styles = StyleSheet.create({
     fontWeight: '900',
   },
   benefitCopy: {
-    color: colours.muted,
-    lineHeight: 20,
-    fontWeight: '700',
-  },
-  mapCard: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    minHeight: 230,
-    borderRadius: radius.xl,
-    backgroundColor: colours.white,
-    borderWidth: 1,
-    borderColor: colours.line,
-    padding: spacing.xl,
-    gap: spacing.sm,
-    ...softShadow,
-  },
-  mapIcon: {
-    width: 78,
-    height: 78,
-    borderRadius: 39,
-    backgroundColor: colours.blueSoft,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  mapTitle: {
-    ...typography.h2,
-    color: colours.ink,
-  },
-  mapCopy: {
-    color: colours.muted,
-    textAlign: 'center',
-    lineHeight: 20,
-    fontWeight: '700',
-  },
-  privacy: {
-    gap: spacing.md,
-  },
-  privacyOptions: {
-    gap: spacing.sm,
-  },
-  privacyChip: {
-    minHeight: 52,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colours.line,
-    backgroundColor: colours.white,
-    paddingHorizontal: spacing.md,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-  },
-  activePrivacyChip: {
-    borderColor: colours.blue,
-    backgroundColor: colours.blueSoft,
-  },
-  privacyText: {
-    color: colours.muted,
-    fontWeight: '900',
-  },
-  activePrivacyText: {
-    color: colours.blue,
-  },
-  friendList: {
-    gap: spacing.md,
-  },
-  locked: {
-    borderRadius: radius.xl,
-    backgroundColor: colours.white,
-    borderWidth: 1,
-    borderColor: colours.line,
-    padding: spacing.lg,
-    gap: spacing.sm,
-    ...softShadow,
-  },
-  lockedTitle: {
-    color: colours.ink,
-    fontSize: 18,
-    fontWeight: '900',
-  },
-  lockedCopy: {
     color: colours.muted,
     lineHeight: 20,
     fontWeight: '700',

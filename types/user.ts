@@ -11,21 +11,22 @@ export type User = {
   preferences: UserPreferences;
 };
 
-export type MockAccount = {
-  user: User;
-  password: string;
-  homeCity?: string;
-};
-
 export type SignUpInput = {
   name: string;
   email: string;
-  password: string;
-  confirmPassword: string;
-  homeCity?: string;
+};
+
+export type SignUpResult = {
+  email: string;
+  name: string;
 };
 
 export type LoginInput = {
+  name: string;
   email: string;
-  password: string;
+};
+
+export type VerifyOtpInput = {
+  email: string;
+  code: string;
 };

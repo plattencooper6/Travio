@@ -7,12 +7,12 @@ import { useAuth } from '../context/AuthContext';
 import { colours, radius, spacing, typography } from '../styles/theme';
 
 export default function IndexScreen() {
-  const { user, isLoading } = useAuth();
+  const { user, isLoading, shouldShowPremiumIntro } = useAuth();
 
   useEffect(() => {
     if (isLoading) return;
-    router.replace(user ? '/destination' : '/onboarding');
-  }, [isLoading, user]);
+    router.replace(user ? (shouldShowPremiumIntro ? '/premium-intro' : '/destination') : '/login');
+  }, [isLoading, shouldShowPremiumIntro, user]);
 
   return (
     <ScreenContainer scroll={false} contentStyle={styles.content}>

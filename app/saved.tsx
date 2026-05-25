@@ -25,7 +25,7 @@ function minutesFromEstimate(place: Attraction) {
 
 export default function SavedScreen() {
   const { user } = useAuth();
-  const { savedAttractions, removeSavedPlace, clearSavedPlaces } = useAppData();
+  const { savedAttractions, itineraries, removeSavedPlace, clearSavedPlaces } = useAppData();
   const [sortMode, setSortMode] = useState<SortMode>('rating');
 
   const sortedPlaces = useMemo(() => {
@@ -64,10 +64,10 @@ export default function SavedScreen() {
             </View>
             {!user?.isPremium ? (
               <View style={styles.limitWrap}>
-                <Text style={styles.limitText}>1/1 free travel plan</Text>
+                <Text style={styles.limitText}>{Math.min(itineraries.length, 1)}/1 free travel plan</Text>
                 <Text style={styles.limitSubtext}>Unlimited saved places on your map.</Text>
                 <View style={styles.limitTrack}>
-                  <View style={styles.limitFill} />
+                  <View style={[styles.limitFill, { width: itineraries.length ? '100%' : '12%' }]} />
                 </View>
               </View>
             ) : (

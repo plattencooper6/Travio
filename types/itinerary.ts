@@ -6,6 +6,9 @@ export type ItineraryItem = {
   placeName: string;
   notes: string;
   estimatedDuration: string;
+  area?: string;
+  timeOfDay?: 'Morning' | 'Lunch' | 'Afternoon' | 'Evening';
+  travelOrder?: number;
   category?: string;
   address?: string;
   imageUrl?: string;

@@ -42,6 +42,11 @@ export function ItineraryDayCard({ day, checkedItems = {}, onToggleItem }: Itine
               <View style={styles.itemBody}>
                 <Text style={[styles.time, checked && styles.checkedText]}>{item.time}</Text>
                 <Text style={[styles.place, checked && styles.checkedPlace]}>{item.placeName}</Text>
+                <View style={styles.metaRow}>
+                  {item.timeOfDay ? <Text style={styles.metaChip}>{item.timeOfDay}</Text> : null}
+                  {item.area ? <Text style={styles.metaChip}>{item.area}</Text> : null}
+                  {item.travelOrder ? <Text style={styles.metaChip}>Stop {item.travelOrder}</Text> : null}
+                </View>
                 <Text style={[styles.notes, checked && styles.checkedText]}>{item.notes}</Text>
                 <Text style={[styles.duration, checked && styles.checkedText]}>{item.estimatedDuration}</Text>
               </View>
@@ -117,6 +122,21 @@ const styles = StyleSheet.create({
   notes: {
     color: colours.muted,
     lineHeight: 19,
+  },
+  metaRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.xs,
+  },
+  metaChip: {
+    overflow: 'hidden',
+    borderRadius: radius.pill,
+    backgroundColor: colours.creamDeep,
+    color: colours.inkSoft,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs,
+    fontSize: 11,
+    fontWeight: '900',
   },
   duration: {
     color: colours.charcoal,

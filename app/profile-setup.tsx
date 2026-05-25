@@ -32,10 +32,6 @@ export default function ProfileSetupScreen() {
       return;
     }
 
-    if (user.emailConfirmed === false) {
-      setAuthNotice('Confirm your email to finish setting up Travio.');
-      router.replace('/confirm-email');
-    }
   }, [setAuthNotice, user]);
 
   const isLastStep = step === totalSteps - 1;

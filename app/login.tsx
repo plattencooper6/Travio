@@ -10,8 +10,8 @@ import { colours, radius, softShadow, spacing, typography } from '../styles/them
 
 export default function LoginScreen() {
   const { login, authNotice, setAuthNotice } = useAuth();
+  const [name, setName] = useState('');
   const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
@@ -19,41 +19,43 @@ export default function LoginScreen() {
     setError('');
     setAuthNotice(null);
     setLoading(true);
+
     try {
-      const loggedInUser = await login({ email, password });
-      router.replace(loggedInUser.emailConfirmed === false ? '/confirm-email' : '/destination');
+      const result = await login({ name, email });
+      router.replace({ pathname: '/confirm-email', params: { email: result.email, name: result.name } });
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Could not sign in.');
+      setError(caught instanceof Error ? caught.message : 'Could not send your code.');
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <ScreenContainer title="Welcome back" subtitle="Log in to keep your saved places, map, travel plans, and recommendations together.">
+    <ScreenContainer title="Welcome to Travio" subtitle="Enter your name and email. We will send a 6-digit code to sign you in.">
       {authNotice ? <Text style={styles.notice}>{authNotice}</Text> : null}
       {error ? <Text style={styles.error}>{error}</Text> : null}
       <View style={styles.heroCard}>
         <View style={styles.heroIcon}>
-          <Ionicons name="shield-checkmark-outline" size={25} color={colours.blue} />
+          <Ionicons name="mail-unread-outline" size={25} color={colours.ink} />
         </View>
         <View style={styles.heroBody}>
-          <Text style={styles.heroTitle}>Your trip stays with you.</Text>
-          <Text style={styles.heroCopy}>Sign in to restore saved places, preferences, premium status, and generated itineraries.</Text>
+          <Text style={styles.heroTitle}>No password needed.</Text>
+          <Text style={styles.heroCopy}>Travio sends a private code to your email, then keeps your session on this device.</Text>
         </View>
       </View>
       <View style={styles.formCard}>
+        <AuthInput label="Name" value={name} onChangeText={setName} autoCapitalize="words" placeholder="Your name" />
         <AuthInput label="Email" value={email} onChangeText={setEmail} keyboardType="email-address" placeholder="you@example.com" />
-        <AuthInput label="Password" value={password} onChangeText={setPassword} secureTextEntry placeholder="Password" />
-        <PrimaryButton title="Log In" onPress={submit} loading={loading} icon={<Ionicons name="log-in-outline" size={18} color={colours.white} />} />
+        <PrimaryButton
+          title="Send 6-Digit Code"
+          onPress={submit}
+          loading={loading}
+          icon={<Ionicons name="send-outline" size={18} color={colours.white} />}
+        />
       </View>
-      <Pressable onPress={() => router.push('/forgot-password')} style={styles.linkButton}>
-        <Text style={styles.link}>Forgot password?</Text>
-      </Pressable>
       <Pressable onPress={() => router.push('/signup')} style={styles.linkButton}>
-        <Text style={styles.muted}>New here? <Text style={styles.link}>Create an account</Text></Text>
+        <Text style={styles.muted}>New to Travio? <Text style={styles.link}>Create your profile</Text></Text>
       </Pressable>
-      <Text style={styles.demo}>Demo login: demo@travio.app / Password123</Text>
     </ScreenContainer>
   );
 }
@@ -73,7 +75,7 @@ const styles = StyleSheet.create({
     width: 52,
     height: 52,
     borderRadius: 26,
-    backgroundColor: colours.blueSoft,
+    backgroundColor: colours.creamDeep,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -100,8 +102,8 @@ const styles = StyleSheet.create({
     ...softShadow,
   },
   notice: {
-    color: colours.blue,
-    backgroundColor: colours.blueSoft,
+    color: colours.ink,
+    backgroundColor: colours.creamDeep,
     borderRadius: 12,
     padding: spacing.md,
     fontWeight: '800',
@@ -119,17 +121,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   link: {
-    color: colours.blue,
+    color: colours.ink,
     fontWeight: '900',
   },
   muted: {
     color: colours.muted,
     fontWeight: '700',
-  },
-  demo: {
-    color: colours.muted,
-    textAlign: 'center',
-    fontSize: 12,
-    fontWeight: '800',
   },
 });

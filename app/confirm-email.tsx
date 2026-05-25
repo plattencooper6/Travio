@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
-import { router } from 'expo-router';
-import React, { useState } from 'react';
+import { router, useLocalSearchParams } from 'expo-router';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { AuthInput } from '../components/AuthInput';
 import { PrimaryButton } from '../components/PrimaryButton';
@@ -8,75 +8,120 @@ import { ScreenContainer } from '../components/ScreenContainer';
 import { useAuth } from '../context/AuthContext';
 import { colours, radius, softShadow, spacing, typography } from '../styles/theme';
 
+const OTP_LENGTH = 6;
+const RESEND_COOLDOWN_SECONDS = 60;
+
 export default function ConfirmEmailScreen() {
-  const { user, authNotice, confirmEmail, resendConfirmation, logout } = useAuth();
+  const params = useLocalSearchParams<{ email?: string; name?: string }>();
+  const { pendingOtp, authNotice, login, verifyOtp, resendOtp, clearPendingOtp } = useAuth();
+  const initialEmail = params.email ?? pendingOtp?.email ?? '';
+  const initialName = params.name ?? pendingOtp?.name ?? '';
+  const [email] = useState(initialEmail);
+  const [name] = useState(initialName);
   const [code, setCode] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [resending, setResending] = useState(false);
+  const [cooldown, setCooldown] = useState(RESEND_COOLDOWN_SECONDS);
+  const displayEmail = useMemo(() => email.trim() || pendingOtp?.email || 'your email', [email, pendingOtp?.email]);
+
+  useEffect(() => {
+    if (cooldown <= 0) return undefined;
+
+    const timer = setInterval(() => {
+      setCooldown((current) => Math.max(current - 1, 0));
+    }, 1000);
+
+    return () => clearInterval(timer);
+  }, [cooldown]);
+
+  const updateCode = (value: string) => {
+    setCode(value.replace(/\D/g, '').slice(0, OTP_LENGTH));
+    setError('');
+  };
 
   const submit = async () => {
     setError('');
     setLoading(true);
 
     try {
-      await confirmEmail(code);
-      router.replace('/profile-setup');
+      await verifyOtp(code, email);
+      router.replace('/destination');
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Could not confirm your email.');
+      setError(caught instanceof Error ? caught.message : 'Could not verify your code.');
     } finally {
       setLoading(false);
     }
   };
 
   const resend = async () => {
+    if (cooldown > 0) return;
+
     setError('');
+    setResending(true);
+
     try {
-      await resendConfirmation();
+      if (pendingOtp) {
+        await resendOtp();
+      } else {
+        await login({ name, email });
+      }
+      setCooldown(RESEND_COOLDOWN_SECONDS);
+      setCode('');
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Could not resend confirmation.');
+      setError(caught instanceof Error ? caught.message : 'Could not send a new code.');
+    } finally {
+      setResending(false);
     }
   };
 
   const useAnotherEmail = async () => {
-    await logout();
+    await clearPendingOtp();
     router.replace('/login');
   };
 
+  const resendLabel = cooldown > 0 ? `Resend Code in ${cooldown}s` : 'Resend Code';
+
   return (
-    <ScreenContainer title="Confirm email" subtitle={`Enter the code for ${user?.email ?? 'your account'}.`}>
+    <ScreenContainer title="Enter your code" subtitle={`Travio sent a 6-digit code to ${displayEmail}.`}>
       {authNotice ? <Text style={styles.notice}>{authNotice}</Text> : null}
       {error ? <Text style={styles.error}>{error}</Text> : null}
 
       <View style={styles.card}>
         <View style={styles.icon}>
-          <Ionicons name="mail-open-outline" size={28} color={colours.blue} />
+          <Ionicons name="keypad-outline" size={28} color={colours.ink} />
         </View>
         <Text style={styles.title}>Check your inbox</Text>
-        <Text style={styles.copy}>
-          For this school demo, Travio shows the confirmation code here instead of sending a real email.
-        </Text>
+        <Text style={styles.copy}>Enter the code from your Travio email. Codes are single-use and expire for your security.</Text>
         <AuthInput
-          label="Confirmation code"
+          label="6-digit code"
           value={code}
-          onChangeText={setCode}
+          onChangeText={updateCode}
           keyboardType="number-pad"
-          placeholder="6-digit code"
+          placeholder="000000"
+          maxLength={OTP_LENGTH}
+          style={styles.codeInput}
         />
         <PrimaryButton
-          title="Confirm Email"
+          title="Verify Code"
           onPress={submit}
           loading={loading}
-          disabled={code.trim().length < 6}
+          disabled={code.length !== OTP_LENGTH}
           icon={<Ionicons name="checkmark-circle-outline" size={18} color={colours.white} />}
+        />
+        <PrimaryButton
+          title={resendLabel}
+          variant="secondary"
+          onPress={resend}
+          loading={resending}
+          disabled={cooldown > 0}
+          icon={<Ionicons name="refresh-outline" size={18} color={colours.ink} />}
         />
       </View>
 
-      <Pressable onPress={resend} style={styles.linkButton}>
-        <Text style={styles.link}>Resend demo code</Text>
-      </Pressable>
       <Pressable onPress={useAnotherEmail} style={styles.linkButton}>
         <Text style={styles.muted}>
-          Wrong account? <Text style={styles.link}>Log in with another email</Text>
+          Wrong email? <Text style={styles.link}>Use another email</Text>
         </Text>
       </Pressable>
     </ScreenContainer>
@@ -97,7 +142,7 @@ const styles = StyleSheet.create({
     width: 58,
     height: 58,
     borderRadius: 29,
-    backgroundColor: colours.blueSoft,
+    backgroundColor: colours.creamDeep,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -110,9 +155,15 @@ const styles = StyleSheet.create({
     lineHeight: 20,
     fontWeight: '700',
   },
+  codeInput: {
+    textAlign: 'center',
+    fontSize: 24,
+    fontWeight: '900',
+    letterSpacing: 0,
+  },
   notice: {
-    color: colours.blue,
-    backgroundColor: colours.blueSoft,
+    color: colours.ink,
+    backgroundColor: colours.creamDeep,
     borderRadius: radius.md,
     padding: spacing.md,
     fontWeight: '900',
@@ -130,7 +181,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   link: {
-    color: colours.blue,
+    color: colours.ink,
     fontWeight: '900',
   },
   muted: {

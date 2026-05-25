@@ -17,7 +17,7 @@ export default function OnboardingScreen() {
         <Text style={styles.brand}>Travio</Text>
       </View>
       <ImageBackground
-        source={{ uri: 'https://picsum.photos/seed/travio-premium-hero/1200/1600' }}
+        source={{ uri: 'https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?auto=format&fit=crop&w=1200&q=82' }}
         resizeMode="cover"
         style={styles.hero}
         imageStyle={styles.heroImage}

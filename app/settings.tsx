@@ -14,15 +14,11 @@ const paceOptions: TravelPace[] = ['relaxed', 'normal', 'packed'];
 const budgetOptions: BudgetPreference[] = ['free', 'cheap', 'moderate', 'premium'];
 
 export default function SettingsScreen() {
-  const { user, logout, updateUser } = useAuth();
+  const { user, logout } = useAuth();
   const { preferences, updatePreferences, resetRecommendations, selectedDestination, savedAttractions, itineraries } = useAppData();
   const [privacy, setPrivacy] = useState('Friends and family');
 
   if (!user) return null;
-
-  const setPremium = async (enabled: boolean) => {
-    await updateUser((current) => ({ ...current, isPremium: enabled }));
-  };
 
   const updatePace = async (preferredTravelPace: TravelPace) => {
     await updatePreferences({ ...preferences, preferredTravelPace });
@@ -45,7 +41,7 @@ export default function SettingsScreen() {
   };
 
   return (
-    <ScreenContainer showTabs title="Settings" subtitle="Account, preferences, Premium demo controls and privacy.">
+    <ScreenContainer showTabs title="Settings" subtitle="Account, preferences, Premium status and privacy.">
       <View style={styles.section}>
         <Text style={styles.sectionEyebrow}>Account</Text>
         <View style={styles.accountRow}>
@@ -55,13 +51,10 @@ export default function SettingsScreen() {
           <View style={styles.accountBody}>
             <Text style={styles.accountName}>{user.name}</Text>
             <Text style={styles.copy}>{user.email}</Text>
-            <Text style={styles.status}>{user.emailConfirmed === false ? 'Email not confirmed' : 'Email confirmed'}</Text>
+            <Text style={styles.status}>Email code verified</Text>
           </View>
         </View>
         <PrimaryButton title="Edit Profile" variant="secondary" onPress={() => router.push('/profile')} />
-        {user.emailConfirmed === false ? (
-          <PrimaryButton title="Confirm Email" onPress={() => router.push('/confirm-email')} />
-        ) : null}
       </View>
 
       <View style={styles.section}>
@@ -74,15 +67,15 @@ export default function SettingsScreen() {
 
       <View style={styles.section}>
         <Text style={styles.sectionEyebrow}>Premium</Text>
-        <Text style={styles.sectionTitle}>{user.isPremium ? 'Premium demo active' : 'Free demo active'}</Text>
+        <Text style={styles.sectionTitle}>{user.isPremium ? 'Premium active' : 'Free plan active'}</Text>
         <Text style={styles.copy}>
           {user.isPremium
             ? 'Unlimited travel-plan generation is enabled for this account.'
             : 'Free accounts can generate one travel plan before Premium is required.'}
         </Text>
         <View style={styles.buttonStack}>
-          <PrimaryButton title="Activate Premium" onPress={() => setPremium(true)} disabled={user.isPremium} />
-          <PrimaryButton title="Deactivate Premium" variant="secondary" onPress={() => setPremium(false)} disabled={!user.isPremium} />
+          <PrimaryButton title="View Premium" onPress={() => router.push('/premium')} />
+          <Text style={styles.copy}>Premium access syncs with your Travio account.</Text>
         </View>
       </View>
 
@@ -116,10 +109,10 @@ export default function SettingsScreen() {
           onPress={() => router.push('/saved')}
         />
         <SettingsRow
-          icon="map-outline"
-          title="Map and travel plans"
+          icon="calendar-outline"
+          title="Travel plans"
           copy={`${itineraries.length} plans saved`}
-          onPress={() => router.push('/map' as never)}
+          onPress={() => router.push('/plans' as never)}
         />
       </View>
 

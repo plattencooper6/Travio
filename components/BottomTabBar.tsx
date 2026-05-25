@@ -1,19 +1,23 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Animated, DeviceEventEmitter, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { router, usePathname } from 'expo-router';
-import { colours, radius, shadow, spacing } from '../styles/theme';
+import React from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { colours, radius, spacing } from '../styles/theme';
+
+export const BOTTOM_TAB_BAR_HEIGHT = 68;
 
 const tabs = [
   { href: '/feed', label: 'Discover', icon: 'compass', idleIcon: 'compass-outline', activePaths: ['/feed', '/destination'] },
   { href: '/saved', label: 'Saved', icon: 'heart', idleIcon: 'heart-outline', activePaths: ['/saved'] },
   { href: '/map', label: 'Map', icon: 'map', idleIcon: 'map-outline', activePaths: ['/map'] },
-  { href: '/premium', label: 'Premium', icon: 'diamond', idleIcon: 'diamond-outline', activePaths: ['/premium'] },
-  { href: '/profile', label: 'Profile', icon: 'person', idleIcon: 'person-outline', activePaths: ['/profile', '/settings'] },
+  { href: '/plans', label: 'Plans', icon: 'calendar', idleIcon: 'calendar-outline', activePaths: ['/plans'] },
+  { href: '/profile', label: 'Profile', icon: 'person', idleIcon: 'person-outline', activePaths: ['/profile', '/settings', '/premium'] },
 ] as const;
 
 export function BottomTabBar() {
   const pathname = usePathname();
+<<<<<<< Updated upstream
   const scale = useRef(new Animated.Value(1)).current;
   const collapseTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [expanded, setExpanded] = useState(false);
@@ -80,78 +84,54 @@ export function BottomTabBar() {
       </Pressable>
     );
   }
+=======
+  const insets = useSafeAreaInsets();
+  const bottomInset = Math.max(insets.bottom, spacing.sm);
+>>>>>>> Stashed changes
 
   return (
-    <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
-      <Pressable
-        accessibilityLabel="Close navigation"
-        onPress={() => {
-          clearCollapseTimer();
-          setExpanded(false);
-        }}
-        style={styles.backdrop}
-      />
-      <Animated.View style={[styles.shell, { transform: [{ scale }] }]}>
-        <Pressable
-          onHoverIn={clearCollapseTimer}
-          onHoverOut={scheduleCollapse}
-          onPressIn={clearCollapseTimer}
-          onPressOut={scheduleCollapse}
-          style={styles.navContents}
-        >
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Collapse navigation"
-            onPress={() => {
-              clearCollapseTimer();
-              setExpanded(false);
-            }}
-            style={styles.collapseButton}
-          >
-            <Ionicons name="chevron-down" size={18} color={colours.muted} />
-          </Pressable>
-          {tabs.map((tab) => {
-            const active = tab.activePaths.some((path) => pathname.startsWith(path));
-            return (
-              <Pressable
-                accessibilityRole="tab"
-                key={tab.href}
-                onPress={() => navigate(tab.href)}
-                style={[styles.tab, active && styles.activeTab]}
-              >
-                <Ionicons name={active ? tab.icon : tab.idleIcon} size={21} color={active ? colours.white : colours.muted} />
-                <Text style={[styles.label, active && styles.activeLabel]} numberOfLines={1}>
-                  {tab.label}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </Pressable>
-      </Animated.View>
+    <View style={[styles.wrap, { paddingBottom: bottomInset }]}>
+      <View style={styles.bar}>
+        {tabs.map((tab) => {
+          const active = tab.activePaths.some((path) => pathname.startsWith(path));
+
+          return (
+            <Pressable
+              accessibilityRole="tab"
+              accessibilityState={{ selected: active }}
+              key={tab.href}
+              onPress={() => router.replace(tab.href as never)}
+              style={[styles.tab, active && styles.activeTab]}
+            >
+              <Ionicons
+                name={active ? tab.icon : tab.idleIcon}
+                size={22}
+                color={active ? colours.ink : colours.muted}
+              />
+              <Text style={[styles.label, active && styles.activeLabel]} numberOfLines={1}>
+                {tab.label}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  backdrop: {
-    ...StyleSheet.absoluteFillObject,
-  },
-  miniBar: {
+  wrap: {
     position: 'absolute',
-    left: spacing.lg,
-    right: spacing.lg,
-    bottom: spacing.lg,
-    minHeight: 38,
-    borderRadius: radius.pill,
-    backgroundColor: 'rgba(255,255,255,0.9)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.72)',
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.sm,
-    ...shadow,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: colours.cream,
+    borderTopWidth: 1,
+    borderTopColor: colours.line,
+    paddingHorizontal: spacing.md,
+    paddingTop: spacing.sm,
   },
+<<<<<<< Updated upstream
   miniText: {
     color: colours.inkSoft,
     fontWeight: '900',
@@ -163,46 +143,37 @@ const styles = StyleSheet.create({
     right: spacing.lg,
     bottom: spacing.lg,
     minHeight: 70,
+=======
+  bar: {
+    minHeight: BOTTOM_TAB_BAR_HEIGHT,
+>>>>>>> Stashed changes
     borderRadius: radius.xl,
-    backgroundColor: colours.glass,
+    backgroundColor: colours.white,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.72)',
+    borderColor: colours.line,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    padding: spacing.xs,
-    ...shadow,
-  },
-  navContents: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  collapseButton: {
-    width: 38,
-    height: 58,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: radius.lg,
+    paddingHorizontal: spacing.xs,
   },
   tab: {
     flex: 1,
-    height: 58,
+    minHeight: 56,
+    borderRadius: radius.lg,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: radius.lg,
     gap: 2,
   },
   activeTab: {
-    backgroundColor: colours.ink,
+    backgroundColor: colours.creamDeep,
   },
   label: {
     color: colours.muted,
     fontSize: 11,
-    fontWeight: '700',
+    fontWeight: '800',
   },
   activeLabel: {
-    color: colours.white,
+    color: colours.ink,
+    fontWeight: '900',
   },
 });

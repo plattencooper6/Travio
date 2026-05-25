@@ -12,47 +12,47 @@ export default function SignUpScreen() {
   const { signup } = useAuth();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
-  const [homeCity, setHomeCity] = useState('');
-  const [password, setPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
   const submit = async () => {
     setError('');
     setLoading(true);
+
     try {
-      await signup({ name, email, password, confirmPassword, homeCity });
-      router.replace('/confirm-email');
+      const result = await signup({ name, email });
+      router.replace({ pathname: '/confirm-email', params: { email: result.email, name: result.name } });
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Could not create account.');
+      setError(caught instanceof Error ? caught.message : 'Could not send your code.');
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <ScreenContainer title="Create account" subtitle="Start with a few details, then personalise your travel feed.">
+    <ScreenContainer title="Create profile" subtitle="Start Travio with your name and a secure email code.">
       {error ? <Text style={styles.error}>{error}</Text> : null}
       <View style={styles.promiseCard}>
         <View style={styles.promiseIcon}>
-          <Ionicons name="sparkles-outline" size={24} color={colours.blue} />
+          <Ionicons name="sparkles-outline" size={24} color={colours.ink} />
         </View>
         <View style={styles.promiseText}>
-          <Text style={styles.promiseTitle}>A better feed from the first swipe.</Text>
-          <Text style={styles.promiseCopy}>Your account saves travel style, liked places, and itineraries so recommendations improve over time.</Text>
+          <Text style={styles.promiseTitle}>A smoother first swipe.</Text>
+          <Text style={styles.promiseCopy}>Your profile saves travel style, liked places, and itineraries so recommendations improve over time.</Text>
         </View>
       </View>
       <View style={styles.formCard}>
-        <AuthInput label="Full name" value={name} onChangeText={setName} autoCapitalize="words" placeholder="Your name" />
+        <AuthInput label="Name" value={name} onChangeText={setName} autoCapitalize="words" placeholder="Your name" />
         <AuthInput label="Email" value={email} onChangeText={setEmail} keyboardType="email-address" placeholder="you@example.com" />
-        <AuthInput label="Home city (optional)" value={homeCity} onChangeText={setHomeCity} autoCapitalize="words" placeholder="Adelaide" />
-        <AuthInput label="Password" value={password} onChangeText={setPassword} secureTextEntry placeholder="At least 8 characters" />
-        <AuthInput label="Confirm password" value={confirmPassword} onChangeText={setConfirmPassword} secureTextEntry placeholder="Repeat password" />
-        <PrimaryButton title="Continue" onPress={submit} loading={loading} icon={<Ionicons name="arrow-forward" size={18} color={colours.white} />} />
+        <PrimaryButton
+          title="Send 6-Digit Code"
+          onPress={submit}
+          loading={loading}
+          icon={<Ionicons name="arrow-forward" size={18} color={colours.white} />}
+        />
       </View>
       <Pressable onPress={() => router.push('/login')} style={styles.linkButton}>
-        <Text style={styles.muted}>Already have an account? <Text style={styles.link}>Log in</Text></Text>
+        <Text style={styles.muted}>Already have a profile? <Text style={styles.link}>Sign in</Text></Text>
       </Pressable>
     </ScreenContainer>
   );
@@ -73,7 +73,7 @@ const styles = StyleSheet.create({
     width: 52,
     height: 52,
     borderRadius: 26,
-    backgroundColor: colours.violetSoft,
+    backgroundColor: colours.creamDeep,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -112,7 +112,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   link: {
-    color: colours.blue,
+    color: colours.ink,
     fontWeight: '900',
   },
   muted: {

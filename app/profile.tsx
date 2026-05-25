@@ -10,7 +10,7 @@ import { colours, radius, softShadow, spacing } from '../styles/theme';
 
 export default function ProfileScreen() {
   const { user, logout } = useAuth();
-  const { savedAttractions, selectedDestination } = useAppData();
+  const { savedAttractions, selectedDestination, itineraries } = useAppData();
 
   if (!user) return null;
 
@@ -36,7 +36,7 @@ export default function ProfileScreen() {
         <ProfileRow
           icon="settings-outline"
           title="Settings"
-          copy="Account, preferences, privacy and Premium demo controls"
+          copy="Account, preferences, privacy and Premium status"
           onPress={() => router.push('/settings' as never)}
         />
         <ProfileRow
@@ -46,16 +46,22 @@ export default function ProfileScreen() {
           onPress={() => router.push('/saved')}
         />
         <ProfileRow
+          icon="calendar-outline"
+          title="Travel Plans"
+          copy={`${itineraries.length} plan${itineraries.length === 1 ? '' : 's'} saved`}
+          onPress={() => router.push('/plans' as never)}
+        />
+        <ProfileRow
           icon={user.isPremium ? 'diamond' : 'diamond-outline'}
-          title={user.isPremium ? 'Premium active' : 'Premium preview'}
-          copy={user.isPremium ? 'Unlimited map planning is enabled.' : 'See exports and smarter planning perks.'}
+          title={user.isPremium ? 'Premium active' : 'Premium'}
+          copy={user.isPremium ? 'Unlimited travel plans and export are enabled.' : 'See exports and smarter planning perks.'}
           onPress={() => router.push('/premium')}
         />
       </View>
 
       <View style={styles.noteCard}>
         <Ionicons name="sparkles-outline" size={20} color={colours.blue} />
-        <Text style={styles.noteText}>Travel preferences are kept to onboarding for this MVP and continue shaping Discover.</Text>
+        <Text style={styles.noteText}>Travel preferences continue shaping Discover, saved places and generated plans.</Text>
       </View>
 
       <PrimaryButton title="Log Out" variant="danger" onPress={signOut} />

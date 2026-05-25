@@ -1,46 +1,14 @@
-declare const process: {
-  env?: {
-    EXPO_PUBLIC_SUPABASE_REST_URL?: string;
-    EXPO_PUBLIC_SUPABASE_API_KEY?: string;
-    EXPO_PUBLIC_SUPABASE_ANON_KEY?: string;
-    EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY?: string;
-    EXPO_PUBLIC_SUPABASE_STATE_TABLE?: string;
-  };
-};
+import { Json } from '../types/database';
+import { isSupabaseConfigured, supabase } from './supabase';
 
-const DEFAULT_SUPABASE_REST_URL = 'https://tkdlwmtmimstrgtyuzjv.supabase.co/rest/v1/';
-const DEFAULT_STATE_TABLE = 'travio_app_state';
+type StateTableName = 'travio_app_state';
+
+const DEFAULT_STATE_TABLE: StateTableName = 'travio_app_state';
 const REMOTE_READ_TIMEOUT_MS = 1400;
 
-function getSupabaseRestUrl() {
-  return process.env?.EXPO_PUBLIC_SUPABASE_REST_URL?.trim() || DEFAULT_SUPABASE_REST_URL;
-}
-
-function getSupabaseApiKey() {
-  return (
-    process.env?.EXPO_PUBLIC_SUPABASE_API_KEY?.trim() ||
-    process.env?.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY?.trim() ||
-    process.env?.EXPO_PUBLIC_SUPABASE_ANON_KEY?.trim()
-  );
-}
-
-function getStateTable() {
-  return process.env?.EXPO_PUBLIC_SUPABASE_STATE_TABLE?.trim() || DEFAULT_STATE_TABLE;
-}
-
-function tableUrl() {
-  const baseUrl = getSupabaseRestUrl().replace(/\/$/, '');
-  return `${baseUrl}/${getStateTable()}`;
-}
-
-function headers() {
-  const apiKey = getSupabaseApiKey();
-  if (!apiKey) return null;
-
-  return {
-    apikey: apiKey,
-    'Content-Type': 'application/json',
-  };
+function getStateTable(): StateTableName {
+  const configuredTable = process.env?.EXPO_PUBLIC_SUPABASE_STATE_TABLE?.trim();
+  return configuredTable && configuredTable !== 'TravioTable1' ? (configuredTable as StateTableName) : DEFAULT_STATE_TABLE;
 }
 
 async function withReadTimeout<T>(request: Promise<T>, fallback: T) {
@@ -53,27 +21,25 @@ async function withReadTimeout<T>(request: Promise<T>, fallback: T) {
 }
 
 export function isSupabaseRestConfigured() {
-  return Boolean(getSupabaseApiKey());
+  return isSupabaseConfigured();
 }
 
-export async function getRemoteState<T>(key: string): Promise<T | undefined> {
-  const requestHeaders = headers();
-  if (!requestHeaders) return undefined;
+export async function getRemoteState<T>(key: string, userId?: string): Promise<T | undefined> {
+  if (!isSupabaseConfigured() || !userId) return undefined;
 
   try {
-    const url = new URL(tableUrl());
-    url.searchParams.set('key', `eq.${key}`);
-    url.searchParams.set('select', 'value');
-    url.searchParams.set('limit', '1');
-
     const data = await withReadTimeout(
-      fetch(url.toString(), {
-        headers: requestHeaders,
-      }).then(async (response) => {
-        if (!response.ok) return undefined;
-        const rows = (await response.json()) as Array<{ value?: T }>;
-        return rows[0]?.value;
-      }),
+      Promise.resolve(
+        supabase
+          .from(getStateTable())
+          .select('value')
+          .eq('user_id', userId)
+          .eq('key', key)
+          .maybeSingle()
+      ).then(({ data: row, error }) => {
+          if (error) return undefined;
+          return row?.value as T | undefined;
+        }),
       undefined
     );
 
@@ -83,46 +49,37 @@ export async function getRemoteState<T>(key: string): Promise<T | undefined> {
   }
 }
 
-export async function saveRemoteState(key: string, value: unknown) {
-  const requestHeaders = headers();
-  if (!requestHeaders) return false;
+export async function saveRemoteState(key: string, value: unknown, userId?: string) {
+  if (!isSupabaseConfigured() || !userId) return false;
 
   try {
-    const url = new URL(tableUrl());
-    url.searchParams.set('on_conflict', 'key');
-
-    const response = await fetch(url.toString(), {
-      method: 'POST',
-      headers: {
-        ...requestHeaders,
-        Prefer: 'resolution=merge-duplicates,return=minimal',
+    const { error } = await supabase.from(getStateTable()).upsert(
+      {
+        user_id: userId,
+        key,
+        value: value as Json,
+        updated_at: new Date().toISOString(),
       },
-      body: JSON.stringify({ key, value, updated_at: new Date().toISOString() }),
-    });
+      { onConflict: 'user_id,key' }
+    );
 
-    return response.ok;
+    return !error;
   } catch {
     return false;
   }
 }
 
-export async function deleteRemoteState(key: string) {
-  const requestHeaders = headers();
-  if (!requestHeaders) return false;
+export async function deleteRemoteState(key: string, userId?: string) {
+  if (!isSupabaseConfigured() || !userId) return false;
 
   try {
-    const url = new URL(tableUrl());
-    url.searchParams.set('key', `eq.${key}`);
+    const { error } = await supabase
+      .from(getStateTable())
+      .delete()
+      .eq('user_id', userId)
+      .eq('key', key);
 
-    const response = await fetch(url.toString(), {
-      method: 'DELETE',
-      headers: {
-        ...requestHeaders,
-        Prefer: 'return=minimal',
-      },
-    });
-
-    return response.ok;
+    return !error;
   } catch {
     return false;
   }
