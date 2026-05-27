@@ -1,10 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
-<<<<<<< Updated upstream
 import * as Location from 'expo-location';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
-=======
->>>>>>> Stashed changes
 import { router } from 'expo-router';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -27,12 +24,9 @@ import {
 import { PrimaryButton } from '../components/PrimaryButton';
 import { ScreenContainer } from '../components/ScreenContainer';
 import { useAppData } from '../context/AppDataContext';
-<<<<<<< Updated upstream
 import { useAuth } from '../context/AuthContext';
 import { requestAppleWalletPass, writeAppleWalletPassFile } from '../lib/appleWalletPass';
 import { buildSavedItinerary, generateItinerary, itineraryToHtml, itineraryToText } from '../lib/itineraryGenerator';
-=======
->>>>>>> Stashed changes
 import { fallbackTravelImage, locationLabelForAttraction, reliableAttractionImage } from '../lib/placeImages';
 import { buildLocationIqTileUrl, getLocationIqDirections, LocationIqCoordinates, LocationIqRoute } from '../lib/locationIq';
 import {
@@ -46,15 +40,21 @@ import {
   TransportMode,
 } from '../lib/routeMap';
 import { Attraction } from '../types/attraction';
+import { Itinerary } from '../types/itinerary';
+import { TravelPace } from '../types/preferences';
 import { colours, radius, softShadow, spacing, typography } from '../styles/theme';
 
+const paceCapacity: Record<TravelPace, number> = {
+  relaxed: 2,
+  normal: 3,
+  packed: 4,
+};
 const transportModeOptions: Array<{ value: TransportMode; label: string; icon: keyof typeof Ionicons.glyphMap }> = [
   { value: 'driving', label: 'Driving', icon: 'car-outline' },
   { value: 'walking', label: 'Walking', icon: 'walk-outline' },
   { value: 'transit', label: 'Transit', icon: 'train-outline' },
 ];
 
-<<<<<<< Updated upstream
 const FREE_ITINERARY_LIMIT = 1;
 type SortMode = 'closest' | 'day' | 'saved';
 type ItineraryOption = {
@@ -110,16 +110,6 @@ export default function MapScreen() {
       return isPremium ? [savedOption, ...generatedOptions] : [generatedOptions[0] ?? savedOption];
     },
     [destination, isPremium, itineraries, savedTravelPlan]
-=======
-export default function MapScreen() {
-  const { savedAttractions, selectedDestination, removeSavedPlace } = useAppData();
-  const [transportMode, setTransportMode] = useState<TransportMode>('driving');
-  const [useOptimisedRoute, setUseOptimisedRoute] = useState(true);
-  const destination = selectedDestination || 'your trip';
-  const routeStops = useMemo(
-    () => buildRouteStops(savedAttractions, useOptimisedRoute),
-    [savedAttractions, useOptimisedRoute]
->>>>>>> Stashed changes
   );
   const selectedOption = itineraryOptions.find((option) => option.id === selectedItineraryId) ?? itineraryOptions[0];
   const selectedAttractions = useMemo(
@@ -218,7 +208,34 @@ export default function MapScreen() {
     }
   };
 
-<<<<<<< Updated upstream
+  const createGeneratedItinerary = async () => {
+    if (!savedAttractions.length) {
+      Alert.alert('Save places first', 'Save a few places before generating a travel plan.');
+      return;
+    }
+
+    if (freeLimitReached) {
+      Alert.alert('Premium feature', 'Premium unlocks unlimited travel plans for this account.');
+      router.push('/premium');
+      return;
+    }
+
+    try {
+      const stopsPerDay = paceCapacity[preferences.preferredTravelPace];
+      const numberOfDays = Math.max(1, Math.ceil(savedAttractions.length / stopsPerDay));
+      const itinerary = generateItinerary(destination, savedAttractions, {
+        numberOfDays,
+        startTime: '09:00',
+        travelPace: preferences.preferredTravelPace,
+      });
+
+      await addItinerary(itinerary);
+      setSelectedItineraryId(itinerary.id);
+    } catch {
+      Alert.alert('Travel plan unavailable', 'Travio could not generate this travel plan. Please try again.');
+    }
+  };
+
   const download = async () => {
     if (!selectedAttractions.length) return;
     if (!user?.isPremium) {
@@ -602,24 +619,6 @@ function PlacesList({
             >
               <Text style={[styles.sortToggleText, active && styles.sortToggleTextActive]} numberOfLines={1}>
                 {option.label}
-=======
-  const subtitle = savedAttractions.length
-    ? `${destination} - ${savedAttractions.length} saved places.`
-    : `${destination} - Save places from Discover to see them on your map.`;
-
-  return (
-    <ScreenContainer showTabs title="Map" subtitle={subtitle}>
-      {savedAttractions.length === 0 ? (
-        <EmptyMap destination={destination} />
-      ) : (
-        <>
-          <View style={styles.summaryCard}>
-            <View>
-              <Text style={styles.summaryLabel}>Selected destination</Text>
-              <Text style={styles.summaryTitle}>{destination}</Text>
-              <Text style={styles.summaryCopy}>
-                Saved places appear as pins below. Drag the map to move around.
->>>>>>> Stashed changes
               </Text>
             </Pressable>
           );
@@ -643,7 +642,6 @@ function PlacesList({
   );
 }
 
-<<<<<<< Updated upstream
 function PlaceSection({
   section,
   onRemovePlace,
@@ -812,27 +810,6 @@ function AppleWalletPremiumModal({
         </Animated.View>
       </View>
     </Modal>
-=======
-          <RouteMapCard
-            stops={routeStops}
-            places={savedAttractions}
-            transportMode={transportMode}
-            useOptimisedRoute={useOptimisedRoute}
-            onOpenDirections={openDirections}
-            onTransportModeChange={setTransportMode}
-            onToggleRouteOrder={() => setUseOptimisedRoute((current) => !current)}
-            onRemovePlace={removeSavedPlace}
-          />
-
-          <View style={styles.placeList}>
-            {savedAttractions.map((place, index) => (
-              <MapPlaceCard key={place.id} place={place} index={index} />
-            ))}
-          </View>
-        </>
-      )}
-    </ScreenContainer>
->>>>>>> Stashed changes
   );
 }
 
@@ -1709,7 +1686,6 @@ function formatDuration(durationSeconds: number) {
 }
 
 const styles = StyleSheet.create({
-<<<<<<< Updated upstream
   mapPageContent: {
     gap: spacing.md,
     paddingTop: spacing.lg,
@@ -2144,8 +2120,6 @@ const styles = StyleSheet.create({
     lineHeight: 19,
     fontWeight: '700',
   },
-=======
->>>>>>> Stashed changes
   summaryCard: {
     borderRadius: radius.xl,
     backgroundColor: colours.ink,
@@ -2749,7 +2723,6 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '900',
   },
-<<<<<<< Updated upstream
   exportCard: {
     borderRadius: radius.xl,
     backgroundColor: colours.white,
@@ -2948,8 +2921,6 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     lineHeight: 20,
   },
-=======
->>>>>>> Stashed changes
   empty: {
     alignItems: 'center',
     justifyContent: 'center',

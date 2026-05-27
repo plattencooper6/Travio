@@ -7,20 +7,12 @@ import { useAuth } from '../context/AuthContext';
 import { colours, elevatedShadow, radius, softShadow, spacing, typography } from '../styles/theme';
 
 const premiumBenefits = [
-<<<<<<< Updated upstream
   { icon: 'map' as const, title: 'Unlimited travel plans', copy: 'Plan more than one trip or create multiple versions for the same destination.' },
   { icon: 'wallet' as const, title: 'Apple Wallet travel passes', copy: 'Keep your itinerary ready in Apple Wallet for faster access during trips.' },
   { icon: 'download' as const, title: 'Export/download PDF', copy: 'Save a clean PDF version of your travel plan for sharing or offline use.' },
   { icon: 'sparkles' as const, title: 'Smarter map planning', copy: 'Turn saved places into more useful plans as Travio grows.' },
   { icon: 'people' as const, title: 'Friends and family recommendations', copy: 'Use trusted travel signals to surface places people close to you liked.' },
   { icon: 'navigate' as const, title: 'Advanced route planning later', copy: 'Future route planning for time, distance and opening hours.' },
-=======
-  { icon: 'calendar' as const, title: 'Unlimited itineraries', copy: 'Create more trip plans and compare different versions for the same destination.' },
-  { icon: 'share-outline' as const, title: 'Export and share plans', copy: 'Send clean travel plan PDFs through the native share sheet.' },
-  { icon: 'sparkles' as const, title: 'Smarter plan generation', copy: 'Use saved places, area grouping and travel order to shape each itinerary.' },
-  { icon: 'map' as const, title: 'Premium map features', copy: 'Unlock richer planning tools around saved places and route previews.' },
-  { icon: 'people' as const, title: 'Future group recommendations', copy: 'Prepare for friends and family travel signals as Travio grows.' },
->>>>>>> Stashed changes
 ];
 
 export default function PremiumScreen() {
@@ -58,11 +50,7 @@ export default function PremiumScreen() {
         </View>
         <Text style={styles.heroTitle}>{isPremium ? 'You have Travio Premium.' : 'Plan and share every trip.'}</Text>
         <Text style={styles.heroCopy}>
-<<<<<<< Updated upstream
           Free includes one generated travel plan with unlimited saved places. Premium adds unlimited plans, Apple Wallet passes, export and smarter map tools.
-=======
-          Unlimited itineraries, cleaner exports, smarter planning and premium map features.
->>>>>>> Stashed changes
         </Text>
         <View style={styles.priceRow}>
           <Text style={styles.price}>$8/month</Text>
@@ -90,16 +78,10 @@ export default function PremiumScreen() {
         <Text style={styles.sectionTitle}>What Premium includes</Text>
         <TierRow label="Saved places" free="Unlimited" premium="Unlimited" />
         <TierRow label="Travel plans" free="1" premium="Unlimited" />
-<<<<<<< Updated upstream
         <TierRow label="Apple Wallet passes" free="Premium" premium="Included" />
         <TierRow label="Export/download" free="Premium" premium="Included" />
         <TierRow label="Smarter planning" free="Basic" premium="Included" />
         <TierRow label="Friend/family signals" free="Preview" premium="Included" />
-=======
-        <TierRow label="Export and share" free="Upgrade" premium="Included" />
-        <TierRow label="Smarter planning" free="Standard" premium="Included" />
-        <TierRow label="Premium map tools" free="Limited" premium="Included" />
->>>>>>> Stashed changes
       </View>
 
       <View style={styles.benefitGrid}>

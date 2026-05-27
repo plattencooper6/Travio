@@ -17,77 +17,8 @@ const tabs = [
 
 export function BottomTabBar() {
   const pathname = usePathname();
-<<<<<<< Updated upstream
-  const scale = useRef(new Animated.Value(1)).current;
-  const collapseTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const [expanded, setExpanded] = useState(false);
-  const activeTab = tabs.find((tab) => tab.activePaths.some((path) => pathname.startsWith(path))) ?? tabs[0];
-
-  const clearCollapseTimer = useCallback(() => {
-    if (collapseTimer.current) {
-      clearTimeout(collapseTimer.current);
-      collapseTimer.current = null;
-    }
-  }, []);
-
-  const scheduleCollapse = useCallback(() => {
-    clearCollapseTimer();
-    collapseTimer.current = setTimeout(() => {
-      setExpanded(false);
-    }, 5000);
-  }, [clearCollapseTimer]);
-
-  const openNavigation = () => {
-    setExpanded(true);
-    scheduleCollapse();
-  };
-
-  useEffect(() => {
-    if (expanded) {
-      scheduleCollapse();
-    } else {
-      clearCollapseTimer();
-    }
-
-    return clearCollapseTimer;
-  }, [clearCollapseTimer, expanded, scheduleCollapse]);
-
-  const navigate = (href: typeof tabs[number]['href']) => {
-    Animated.sequence([
-      Animated.timing(scale, { toValue: 0.96, duration: 80, useNativeDriver: true }),
-      Animated.spring(scale, { toValue: 1, friction: 5, tension: 140, useNativeDriver: true }),
-    ]).start();
-
-    if (href === '/feed' && pathname.startsWith('/feed')) {
-      DeviceEventEmitter.emit('travio:discover-scroll-top');
-      clearCollapseTimer();
-      setExpanded(false);
-      return;
-    }
-
-    router.replace(href as never);
-    clearCollapseTimer();
-    setExpanded(false);
-  };
-
-  if (!expanded) {
-    return (
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Open navigation"
-        onHoverIn={openNavigation}
-        onPress={openNavigation}
-        style={styles.miniBar}
-      >
-        <Ionicons name={activeTab.icon} size={17} color={colours.ink} />
-        <Text style={styles.miniText}>{activeTab.label}</Text>
-      </Pressable>
-    );
-  }
-=======
   const insets = useSafeAreaInsets();
   const bottomInset = Math.max(insets.bottom, spacing.sm);
->>>>>>> Stashed changes
 
   return (
     <View style={[styles.wrap, { paddingBottom: bottomInset }]}>
@@ -131,22 +62,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     paddingTop: spacing.sm,
   },
-<<<<<<< Updated upstream
-  miniText: {
-    color: colours.inkSoft,
-    fontWeight: '900',
-    fontSize: 12,
-  },
-  shell: {
-    position: 'absolute',
-    left: spacing.lg,
-    right: spacing.lg,
-    bottom: spacing.lg,
-    minHeight: 70,
-=======
   bar: {
     minHeight: BOTTOM_TAB_BAR_HEIGHT,
->>>>>>> Stashed changes
     borderRadius: radius.xl,
     backgroundColor: colours.white,
     borderWidth: 1,

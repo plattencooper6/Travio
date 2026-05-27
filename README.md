@@ -51,9 +51,9 @@ Mock attraction data lives in `data/mockAttractions.ts` and is loaded through `l
 Future real integrations should be routed through a backend or serverless function:
 
 - `lib/tripadvisor.ts` is prepared for Tripadvisor Location Search, Details, Photos and Reviews.
-<<<<<<< Updated upstream
 - `lib/locationIq.ts` handles LocationIQ geocoding, reverse geocoding, nearby places, map tiles, routing and route optimisation.
-- Do not hardcode Tripadvisor, LocationIQ, Stripe or Supabase keys in frontend files; load them from environment variables.
+- `lib/placesFallback.ts` is prepared for Google Places nearby and destination attraction search.
+- Do not hardcode Tripadvisor, LocationIQ, Google Places, Stripe or Supabase keys in frontend files; load them from environment variables.
 
 ## Supabase Later
 
@@ -67,7 +67,3 @@ Replace `lib/auth.ts` with Supabase Auth calls using the public anon key only. S
 - `friend_travel_history`
 - `user_preferences`
 - `attraction_interactions`
-=======
-- `lib/placesFallback.ts` is prepared for Google Places nearby and destination attraction search.
-- Do not put Tripadvisor, Google Places, Stripe or Supabase service keys in the frontend.
->>>>>>> Stashed changes
