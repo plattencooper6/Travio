@@ -9,7 +9,7 @@ import { useAuth } from '../context/AuthContext';
 import { colours, elevatedShadow, gradients, radius, softShadow, spacing, typography } from '../styles/theme';
 
 const premiumBenefits = [
-  { icon: 'map' as const, title: 'Unlimited trip plans', copy: 'Plan more than one trip or create multiple versions for the same destination.' },
+  { icon: 'map' as const, title: 'Unlimited travel plans', copy: 'Plan more than one trip or create multiple versions for the same destination.' },
   { icon: 'wallet' as const, title: 'Apple Wallet travel passes', copy: 'Keep your itinerary ready in Apple Wallet for faster access during trips.' },
   { icon: 'download' as const, title: 'Export/download PDF', copy: 'Save a clean PDF version of your trip plan for sharing or offline use.' },
   { icon: 'sparkles' as const, title: 'Smarter map planning', copy: 'Turn saved places into more useful plans as Travio grows.' },
@@ -53,7 +53,7 @@ export default function PremiumScreen() {
         </View>
         <Text style={styles.heroTitle}>{isPremium ? 'Premium is active.' : 'Plan every trip without the ceiling.'}</Text>
         <Text style={styles.heroCopy}>
-          Free includes one generated trip with unlimited saved places. Premium adds unlimited trips, Apple Wallet passes, exports, and smarter map tools.
+          Free includes one generated travel plan with unlimited saved places. Premium adds unlimited plans, Apple Wallet passes, exports, and smarter map tools.
         </Text>
         <View style={styles.priceRow}>
           <Text style={styles.price}>$8/month</Text>

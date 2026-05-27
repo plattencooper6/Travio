@@ -42,8 +42,14 @@ import {
 } from '../lib/routeMap';
 import { Attraction } from '../types/attraction';
 import { Itinerary } from '../types/itinerary';
+import { TravelPace } from '../types/preferences';
 import { colours, radius, softShadow, spacing, typography } from '../styles/theme';
 
+const paceCapacity: Record<TravelPace, number> = {
+  relaxed: 2,
+  normal: 3,
+  packed: 4,
+};
 const transportModeOptions: Array<{ value: TransportMode; label: string; icon: keyof typeof Ionicons.glyphMap }> = [
   { value: 'driving', label: 'Driving', icon: 'car-outline' },
   { value: 'walking', label: 'Walking', icon: 'walk-outline' },
@@ -210,13 +216,14 @@ export default function MapScreen() {
     }
 
     if (freeLimitReached) {
-      Alert.alert('Premium feature', 'Free accounts can create one trip plan. Activate Premium for unlimited plans.');
+      Alert.alert('Premium feature', 'Free accounts can create one trip plan. Activate Premium for unlimited travel plans.');
       router.push('/premium');
       return;
     }
 
     try {
-      const numberOfDays = Math.min(3, Math.max(1, Math.ceil(savedAttractions.length / 3)));
+      const stopsPerDay = paceCapacity[preferences.preferredTravelPace];
+      const numberOfDays = Math.min(3, Math.max(1, Math.ceil(savedAttractions.length / stopsPerDay)));
       const itinerary = generateItinerary(destination, savedAttractions, {
         numberOfDays,
         startTime: '09:00',
