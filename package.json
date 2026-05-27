@@ -16,7 +16,7 @@
   "dependencies": {
     "@expo/vector-icons": "^15.0.3",
     "@react-native-async-storage/async-storage": "2.2.0",
-    "@supabase/supabase-js": "^2.106.0",
+    "@supabase/supabase-js": "2.105.4",
     "@walletpass/pass-js": "^7.2.0",
     "expo": "~54.0.27",
     "expo-constants": "~18.0.10",
