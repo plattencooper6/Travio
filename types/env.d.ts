@@ -10,5 +10,6 @@ declare const process: {
     EXPO_PUBLIC_GOOGLE_MAPS_API_KEY?: string;
     EXPO_PUBLIC_TRIPADVISOR_API_KEY?: string;
     EXPO_PUBLIC_TRIPADVISOR_PROXY_URL?: string;
+    EXPO_PUBLIC_WALLET_PASS_URL?: string;
   };
 };

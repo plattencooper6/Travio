@@ -1,5 +1,6 @@
 import { Attraction } from '../types/attraction';
 import { Platform } from 'react-native';
+import { canUseOptionalLocalBackend, normaliseOptionalLocalUrl } from './localBackend';
 import { fallbackTravelImage } from './placeImages';
 
 declare const process: {
@@ -88,32 +89,30 @@ function getTripadvisorApiKey() {
   return typeof process !== 'undefined' ? process.env?.EXPO_PUBLIC_TRIPADVISOR_API_KEY?.trim() : undefined;
 }
 
-function getTripadvisorProxyUrl() {
-  const configured = typeof process !== 'undefined'
+function getConfiguredTripadvisorProxyUrl() {
+  return normaliseOptionalLocalUrl(typeof process !== 'undefined'
     ? process.env?.EXPO_PUBLIC_TRIPADVISOR_PROXY_URL?.trim()
-    : undefined;
-  return configured ? configured.replace(/\/+$/, '') : undefined;
+    : undefined);
 }
 
-function getUrlOrigin() {
-  return typeof globalThis !== 'undefined'
-    ? (globalThis as { location?: { origin?: string } }).location?.origin
-    : undefined;
+async function getTripadvisorProxyUrl() {
+  const configured = getConfiguredTripadvisorProxyUrl();
+  return (await canUseOptionalLocalBackend(configured)) ? configured : undefined;
 }
 
-function hasTripadvisorAccess() {
-  if (getTripadvisorProxyUrl()) return true;
+async function hasTripadvisorAccess() {
+  if (await getTripadvisorProxyUrl()) return true;
   return Platform.OS !== 'web' && Boolean(getTripadvisorApiKey());
 }
 
-function buildUrl(path: string, params: Record<string, string>) {
-  const proxyUrl = getTripadvisorProxyUrl();
+async function buildUrl(path: string, params: Record<string, string>) {
+  const proxyUrl = await getTripadvisorProxyUrl();
   const apiKey = getTripadvisorApiKey();
 
   if (!proxyUrl && Platform.OS === 'web') return null;
 
   const url = proxyUrl
-    ? new URL(`${proxyUrl}${path}`, getUrlOrigin())
+    ? new URL(`${proxyUrl}${path}`)
     : new URL(`${TRIPADVISOR_BASE_URL}${path}`);
 
   if (!proxyUrl) {
@@ -129,7 +128,7 @@ function buildUrl(path: string, params: Record<string, string>) {
 }
 
 async function getJson<T>(path: string, params: Record<string, string>) {
-  const url = buildUrl(path, params);
+  const url = await buildUrl(path, params);
   if (!url) return null;
 
   const response = await fetch(url, {
@@ -242,7 +241,7 @@ export async function searchTripadvisorLocations(
   locationBias?: TripadvisorLocationBias
 ) {
   const cleanQuery = query.trim();
-  if (!cleanQuery || !hasTripadvisorAccess()) return [];
+  if (!cleanQuery || !(await hasTripadvisorAccess())) return [];
 
   const params: Record<string, string> = {
     searchQuery: cleanQuery,

@@ -8,19 +8,28 @@ import { colours, radius, softShadow, spacing } from '../styles/theme';
 type SavedPlaceListProps = {
   places: Attraction[];
   onRemove: (place: Attraction) => void;
+  onOpenMap?: (place: Attraction) => void;
 };
 
-export function SavedPlaceList({ places, onRemove }: SavedPlaceListProps) {
+export function SavedPlaceList({ places, onRemove, onOpenMap }: SavedPlaceListProps) {
   return (
     <View style={styles.list}>
       {places.map((place) => (
-        <SavedPlaceCard key={place.id} place={place} onRemove={onRemove} />
+        <SavedPlaceCard key={place.id} place={place} onRemove={onRemove} onOpenMap={onOpenMap} />
       ))}
     </View>
   );
 }
 
-function SavedPlaceCard({ place, onRemove }: { place: Attraction; onRemove: (place: Attraction) => void }) {
+function SavedPlaceCard({
+  place,
+  onRemove,
+  onOpenMap,
+}: {
+  place: Attraction;
+  onRemove: (place: Attraction) => void;
+  onOpenMap?: (place: Attraction) => void;
+}) {
   const [imageFailed, setImageFailed] = useState(false);
   const imageUrl = imageFailed ? fallbackTravelImage(place.category) : reliableAttractionImage(place);
 
@@ -42,9 +51,16 @@ function SavedPlaceCard({ place, onRemove }: { place: Attraction; onRemove: (pla
           <Meta icon="map-outline" value={place.source === 'tripadvisor' ? 'Tripadvisor' : 'Travel idea'} />
         </View>
       </View>
-      <Pressable onPress={() => onRemove(place)} style={styles.remove}>
-        <Ionicons name="trash-outline" size={19} color={colours.coral} />
-      </Pressable>
+      <View style={styles.actions}>
+        {onOpenMap ? (
+          <Pressable accessibilityRole="button" accessibilityLabel={`Open ${place.name} on map`} onPress={() => onOpenMap(place)} style={styles.actionButton}>
+            <Ionicons name="map-outline" size={18} color={colours.tealDark} />
+          </Pressable>
+        ) : null}
+        <Pressable accessibilityRole="button" accessibilityLabel={`Remove ${place.name}`} onPress={() => onRemove(place)} style={[styles.actionButton, styles.remove]}>
+          <Ionicons name="trash-outline" size={18} color={colours.coral} />
+        </Pressable>
+      </View>
     </View>
   );
 }
@@ -65,7 +81,7 @@ const styles = StyleSheet.create({
   card: {
     minHeight: 118,
     borderRadius: radius.xl,
-    backgroundColor: colours.white,
+    backgroundColor: colours.glassStrong,
     borderWidth: 1,
     borderColor: colours.line,
     overflow: 'hidden',
@@ -89,13 +105,13 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   category: {
-    color: colours.blue,
+    color: colours.coralDark,
     fontSize: 12,
     fontWeight: '900',
   },
   ratingPill: {
     borderRadius: radius.pill,
-    backgroundColor: colours.cream,
+    backgroundColor: colours.surfaceWarm,
     paddingHorizontal: spacing.sm,
     paddingVertical: spacing.xs,
     flexDirection: 'row',
@@ -139,9 +155,22 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '800',
   },
-  remove: {
-    width: 46,
+  actions: {
+    width: 52,
     alignItems: 'center',
     justifyContent: 'center',
+    gap: spacing.sm,
+    paddingRight: spacing.xs,
+  },
+  actionButton: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: colours.tealSoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  remove: {
+    backgroundColor: colours.coralSoft,
   },
 });

@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import React, { useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { MascotSlot } from '../components/MascotSlot';
 import { PrimaryButton } from '../components/PrimaryButton';
 import { ScreenContainer } from '../components/ScreenContainer';
 import { useAppData } from '../context/AppDataContext';
@@ -41,10 +42,11 @@ export default function SettingsScreen() {
   };
 
   return (
-    <ScreenContainer showTabs title="Settings" subtitle="Account, preferences, Premium status and privacy.">
+    <ScreenContainer showTabs title="Settings" subtitle="Tune Travio around the way you like to travel.">
       <View style={styles.section}>
         <Text style={styles.sectionEyebrow}>Account</Text>
         <View style={styles.accountRow}>
+          <MascotSlot context="account-success" />
           <View style={styles.avatar}>
             <Ionicons name="person-outline" size={25} color={colours.ink} />
           </View>
@@ -70,11 +72,11 @@ export default function SettingsScreen() {
         <Text style={styles.sectionTitle}>{user.isPremium ? 'Premium active' : 'Free plan active'}</Text>
         <Text style={styles.copy}>
           {user.isPremium
-            ? 'Unlimited travel-plan generation is enabled for this account.'
-            : 'Free accounts can generate one travel plan before Premium is required.'}
+            ? 'Unlimited trip generation is enabled for this account.'
+            : 'Free accounts can generate one trip plan before Premium is required.'}
         </Text>
         <View style={styles.buttonStack}>
-          <PrimaryButton title="View Premium" onPress={() => router.push('/premium')} />
+          <PrimaryButton title="View Premium" variant={user.isPremium ? 'secondary' : 'premium'} onPress={() => router.push('/premium')} />
           <Text style={styles.copy}>Premium access syncs with your Travio account.</Text>
         </View>
       </View>
@@ -86,7 +88,7 @@ export default function SettingsScreen() {
           const active = privacy === option;
           return (
             <Pressable key={option} onPress={() => setPrivacy(option)} style={[styles.privacyChip, active && styles.activePrivacyChip]}>
-              <Ionicons name={active ? 'checkmark-circle' : 'ellipse-outline'} size={18} color={active ? colours.blue : colours.muted} />
+              <Ionicons name={active ? 'checkmark-circle' : 'ellipse-outline'} size={18} color={active ? colours.coral : colours.muted} />
               <Text style={[styles.privacyText, active && styles.activePrivacyText]}>{option}</Text>
             </Pressable>
           );
@@ -110,7 +112,7 @@ export default function SettingsScreen() {
         />
         <SettingsRow
           icon="calendar-outline"
-          title="Travel plans"
+          title="Trips"
           copy={`${itineraries.length} plans saved`}
           onPress={() => router.push('/plans' as never)}
         />
@@ -163,7 +165,7 @@ function SettingsRow({
   return (
     <Pressable onPress={onPress} style={styles.row}>
       <View style={styles.rowIcon}>
-        <Ionicons name={icon} size={19} color={colours.blue} />
+        <Ionicons name={icon} size={19} color={colours.coral} />
       </View>
       <View style={styles.rowBody}>
         <Text style={styles.rowTitle}>{title}</Text>
@@ -177,7 +179,7 @@ function SettingsRow({
 const styles = StyleSheet.create({
   section: {
     borderRadius: radius.xl,
-    backgroundColor: colours.white,
+    backgroundColor: colours.glassStrong,
     borderWidth: 1,
     borderColor: colours.line,
     padding: spacing.lg,
@@ -185,7 +187,7 @@ const styles = StyleSheet.create({
     ...softShadow,
   },
   sectionEyebrow: {
-    color: colours.blue,
+    color: colours.coralDark,
     fontSize: 12,
     fontWeight: '900',
     textTransform: 'uppercase',
@@ -203,7 +205,7 @@ const styles = StyleSheet.create({
     width: 56,
     height: 56,
     borderRadius: 28,
-    backgroundColor: colours.blueSoft,
+    backgroundColor: colours.coralSoft,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -241,7 +243,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     borderWidth: 1,
     borderColor: colours.line,
-    backgroundColor: colours.surface,
+    backgroundColor: colours.white,
     overflow: 'hidden',
   },
   segment: {
@@ -252,7 +254,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.xs,
   },
   activeSegment: {
-    backgroundColor: colours.ink,
+    backgroundColor: colours.coral,
   },
   segmentText: {
     color: colours.muted,
@@ -268,27 +270,27 @@ const styles = StyleSheet.create({
     borderRadius: radius.lg,
     borderWidth: 1,
     borderColor: colours.line,
-    backgroundColor: colours.surface,
+    backgroundColor: colours.white,
     paddingHorizontal: spacing.md,
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
   },
   activePrivacyChip: {
-    borderColor: colours.blue,
-    backgroundColor: colours.blueSoft,
+    borderColor: colours.coral,
+    backgroundColor: colours.coralSoft,
   },
   privacyText: {
     color: colours.muted,
     fontWeight: '900',
   },
   activePrivacyText: {
-    color: colours.blue,
+    color: colours.coralDark,
   },
   row: {
     minHeight: 70,
     borderRadius: radius.lg,
-    backgroundColor: colours.surface,
+    backgroundColor: colours.white,
     borderWidth: 1,
     borderColor: colours.line,
     paddingHorizontal: spacing.md,
@@ -301,7 +303,7 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: colours.blueSoft,
+    backgroundColor: colours.coralSoft,
     alignItems: 'center',
     justifyContent: 'center',
   },

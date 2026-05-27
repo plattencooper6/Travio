@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { AuthInput } from '../components/AuthInput';
+import { MascotSlot } from '../components/MascotSlot';
 import { PrimaryButton } from '../components/PrimaryButton';
 import { ScreenContainer } from '../components/ScreenContainer';
 import { useAuth } from '../context/AuthContext';
@@ -30,11 +31,12 @@ export default function SignUpScreen() {
   };
 
   return (
-    <ScreenContainer title="Create profile" subtitle="Start Travio with your name and a secure email code.">
+    <ScreenContainer title="Create profile" subtitle="Start with your name and a secure email code. Your saves follow you.">
       {error ? <Text style={styles.error}>{error}</Text> : null}
       <View style={styles.promiseCard}>
+        <MascotSlot context="account-success" />
         <View style={styles.promiseIcon}>
-          <Ionicons name="sparkles-outline" size={24} color={colours.ink} />
+          <Ionicons name="sparkles-outline" size={24} color={colours.coral} />
         </View>
         <View style={styles.promiseText}>
           <Text style={styles.promiseTitle}>A smoother first swipe.</Text>
@@ -45,7 +47,7 @@ export default function SignUpScreen() {
         <AuthInput label="Name" value={name} onChangeText={setName} autoCapitalize="words" placeholder="Your name" />
         <AuthInput label="Email" value={email} onChangeText={setEmail} keyboardType="email-address" placeholder="you@example.com" />
         <PrimaryButton
-          title="Send 6-Digit Code"
+          title="Send email token"
           onPress={submit}
           loading={loading}
           icon={<Ionicons name="arrow-forward" size={18} color={colours.white} />}
@@ -61,7 +63,7 @@ export default function SignUpScreen() {
 const styles = StyleSheet.create({
   promiseCard: {
     borderRadius: radius.xl,
-    backgroundColor: colours.white,
+    backgroundColor: colours.glassStrong,
     borderWidth: 1,
     borderColor: colours.line,
     padding: spacing.lg,
@@ -73,7 +75,7 @@ const styles = StyleSheet.create({
     width: 52,
     height: 52,
     borderRadius: 26,
-    backgroundColor: colours.creamDeep,
+    backgroundColor: colours.coralSoft,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -92,7 +94,7 @@ const styles = StyleSheet.create({
   },
   formCard: {
     borderRadius: radius.xl,
-    backgroundColor: colours.white,
+    backgroundColor: colours.glassStrong,
     borderWidth: 1,
     borderColor: colours.line,
     padding: spacing.lg,

@@ -7,7 +7,7 @@ export function PremiumFeatureCard({ title, description, locked }: { title: stri
   return (
     <View style={styles.card}>
       <View style={[styles.icon, locked ? styles.lockedIcon : null]}>
-        <Ionicons name={locked ? 'lock-closed-outline' : 'sparkles-outline'} size={20} color={locked ? colours.muted : colours.blue} />
+        <Ionicons name={locked ? 'lock-closed-outline' : 'sparkles-outline'} size={20} color={locked ? colours.muted : colours.coral} />
       </View>
       <View style={styles.body}>
         <Text style={styles.title}>{title}</Text>
@@ -31,7 +31,7 @@ const styles = StyleSheet.create({
     width: 42,
     height: 42,
     borderRadius: 21,
-    backgroundColor: colours.blueSoft,
+    backgroundColor: colours.coralSoft,
     alignItems: 'center',
     justifyContent: 'center',
   },

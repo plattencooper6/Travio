@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { AuthInput } from '../components/AuthInput';
+import { MascotSlot } from '../components/MascotSlot';
 import { PrimaryButton } from '../components/PrimaryButton';
 import { ScreenContainer } from '../components/ScreenContainer';
 import { useAuth } from '../context/AuthContext';
@@ -31,23 +32,24 @@ export default function LoginScreen() {
   };
 
   return (
-    <ScreenContainer title="Welcome to Travio" subtitle="Enter your name and email. We will send a 6-digit code to sign you in.">
+    <ScreenContainer title="Welcome back" subtitle="Sign in with a quick email code and get back to your trip ideas.">
       {authNotice ? <Text style={styles.notice}>{authNotice}</Text> : null}
       {error ? <Text style={styles.error}>{error}</Text> : null}
       <View style={styles.heroCard}>
+        <MascotSlot context="onboarding-welcome" />
         <View style={styles.heroIcon}>
-          <Ionicons name="mail-unread-outline" size={25} color={colours.ink} />
+          <Ionicons name="mail-unread-outline" size={25} color={colours.coral} />
         </View>
         <View style={styles.heroBody}>
           <Text style={styles.heroTitle}>No password needed.</Text>
-          <Text style={styles.heroCopy}>Travio sends a private code to your email, then keeps your session on this device.</Text>
+          <Text style={styles.heroCopy}>Travio sends a private code to your email, then keeps your saves synced on this device.</Text>
         </View>
       </View>
       <View style={styles.formCard}>
         <AuthInput label="Name" value={name} onChangeText={setName} autoCapitalize="words" placeholder="Your name" />
         <AuthInput label="Email" value={email} onChangeText={setEmail} keyboardType="email-address" placeholder="you@example.com" />
         <PrimaryButton
-          title="Send 6-Digit Code"
+          title="Send email token"
           onPress={submit}
           loading={loading}
           icon={<Ionicons name="send-outline" size={18} color={colours.white} />}
@@ -63,7 +65,7 @@ export default function LoginScreen() {
 const styles = StyleSheet.create({
   heroCard: {
     borderRadius: radius.xl,
-    backgroundColor: colours.white,
+    backgroundColor: colours.glassStrong,
     borderWidth: 1,
     borderColor: colours.line,
     padding: spacing.lg,
@@ -75,7 +77,7 @@ const styles = StyleSheet.create({
     width: 52,
     height: 52,
     borderRadius: 26,
-    backgroundColor: colours.creamDeep,
+    backgroundColor: colours.coralSoft,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -94,7 +96,7 @@ const styles = StyleSheet.create({
   },
   formCard: {
     borderRadius: radius.xl,
-    backgroundColor: colours.white,
+    backgroundColor: colours.glassStrong,
     borderWidth: 1,
     borderColor: colours.line,
     padding: spacing.lg,

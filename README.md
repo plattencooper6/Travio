@@ -11,6 +11,14 @@ npx expo start
 
 Use Expo Go, a development build, Android emulator or iOS simulator from the Expo dev tools.
 
+On Windows, if VS Code says it cannot find the Node.js binary, run the local launcher instead:
+
+```powershell
+.\start-local.bat
+```
+
+The launcher uses an installed Node.js when available, falls back to Codex's bundled Node when available, and can download portable Node into `.local\node` so you do not need a global Node.js install. Use `.\start-local.bat -WithProxy` when you also want the optional Tripadvisor/Apple Wallet backend.
+
 ## Supabase Auth
 
 Travio now uses real Supabase Auth instead of demo accounts:
@@ -51,23 +59,8 @@ Mock attraction data lives in `data/mockAttractions.ts` and is loaded through `l
 Future real integrations should be routed through a backend or serverless function:
 
 - `lib/tripadvisor.ts` is prepared for Tripadvisor Location Search, Details, Photos and Reviews.
-<<<<<<< Updated upstream
 - `lib/locationIq.ts` handles LocationIQ geocoding, reverse geocoding, nearby places, map tiles, routing and route optimisation.
-- Do not hardcode Tripadvisor, LocationIQ, Stripe or Supabase keys in frontend files; load them from environment variables.
-
-## Supabase Later
-
-Replace `lib/auth.ts` with Supabase Auth calls using the public anon key only. Suggested future tables:
-
-- `users`
-- `trips`
-- `saved_places`
-- `itineraries`
-- `friends`
-- `friend_travel_history`
-- `user_preferences`
-- `attraction_interactions`
-=======
 - `lib/placesFallback.ts` is prepared for Google Places nearby and destination attraction search.
-- Do not put Tripadvisor, Google Places, Stripe or Supabase service keys in the frontend.
->>>>>>> Stashed changes
+- Do not hardcode Tripadvisor, LocationIQ, Google Places, Stripe or Supabase service keys in frontend files; load them from environment variables.
+
+For local web development, `EXPO_PUBLIC_TRIPADVISOR_PROXY_URL=http://localhost:8787/tripadvisor` is optional. If you run `npm run tripadvisor-proxy`, Travio uses live Tripadvisor data and Apple Wallet pass generation. If that backend is not running, the app stays usable on localhost with generated fallback attractions.

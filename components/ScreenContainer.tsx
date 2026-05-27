@@ -36,8 +36,12 @@ export function ScreenContainer({
 
   const body = (
     <View style={[styles.content, { paddingBottom: tabPadding }, contentStyle]}>
-      {title ? <Text style={styles.title}>{title}</Text> : null}
-      {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
+      {title || subtitle ? (
+        <View style={styles.header}>
+          {title ? <Text style={styles.title}>{title}</Text> : null}
+          {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
+        </View>
+      ) : null}
       {children}
     </View>
   );
@@ -77,6 +81,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.xl,
     paddingTop: spacing.xl,
     gap: spacing.lg,
+    width: '100%',
+    maxWidth: 960,
+    alignSelf: 'center',
+  },
+  header: {
+    gap: spacing.xs,
   },
   title: {
     ...typography.h1,

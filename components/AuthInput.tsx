@@ -32,11 +32,11 @@ const styles = StyleSheet.create({
     fontSize: 13,
   },
   input: {
-    minHeight: 56,
-    borderRadius: radius.md,
+    minHeight: 58,
+    borderRadius: radius.lg,
     borderWidth: 1,
     borderColor: colours.line,
-    backgroundColor: colours.surface,
+    backgroundColor: colours.white,
     paddingHorizontal: spacing.lg,
     color: colours.ink,
     fontSize: 16,
@@ -44,6 +44,7 @@ const styles = StyleSheet.create({
   },
   errorInput: {
     borderColor: colours.coral,
+    backgroundColor: colours.coralSoft,
   },
   error: {
     color: colours.coral,

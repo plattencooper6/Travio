@@ -1,8 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
 import React, { useState } from 'react';
+import { LinearGradient } from 'expo-linear-gradient';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import { colours, radius, softShadow, spacing, typography } from '../styles/theme';
+import { colours, gradients, radius, softShadow, spacing, typography } from '../styles/theme';
 import { PrimaryButton } from './PrimaryButton';
+import { MascotSlot } from './MascotSlot';
 
 type DestinationSearchProps = {
   onSelect: (destination: string) => void;
@@ -29,10 +31,11 @@ export function DestinationSearch({
 
   return (
     <View style={styles.card}>
+      <MascotSlot context="location-permission" />
       <View style={styles.header}>
-        <View style={styles.iconBubble}>
-          <Ionicons name="navigate" size={22} color={colours.blue} />
-        </View>
+        <LinearGradient colors={gradients.sunset} style={styles.iconBubble}>
+          <Ionicons name="navigate" size={22} color={colours.white} />
+        </LinearGradient>
         <View style={styles.headerText}>
           <Text style={styles.heading}>Where to next?</Text>
           <Text style={styles.copy}>Search a city, country, region, or let Travio use your location.</Text>
@@ -52,14 +55,14 @@ export function DestinationSearch({
       </View>
       <View style={styles.actions}>
         <PrimaryButton
-          title="Start Discovering"
+          title="Start discovering"
           onPress={submit}
           disabled={!destination.trim()}
           icon={<Ionicons name="sparkles-outline" size={18} color={colours.white} />}
         />
       </View>
       <Pressable disabled={!onUseCurrentLocation} onPress={onUseCurrentLocation} style={styles.locationButton}>
-        <Ionicons name="locate-outline" size={18} color={onUseCurrentLocation ? colours.blue : colours.mutedLight} />
+        <Ionicons name="locate-outline" size={18} color={onUseCurrentLocation ? colours.tealDark : colours.mutedLight} />
         <Text style={[styles.locationText, !onUseCurrentLocation && styles.disabledLocation]}>Use current location</Text>
       </Pressable>
       <SuggestionGroup title="Popular now" destinations={popularDestinations} onPick={(item) => {
@@ -91,7 +94,7 @@ function SuggestionGroup({
       <View style={styles.quickWrap}>
         {destinations.map((item) => (
           <Pressable key={item} onPress={() => onPick(item)} style={styles.quickChip}>
-            <Ionicons name="location-outline" size={14} color={colours.blue} />
+            <Ionicons name="location-outline" size={14} color={colours.coral} />
             <Text style={styles.quickText}>{item}</Text>
           </Pressable>
         ))}
@@ -102,7 +105,7 @@ function SuggestionGroup({
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: colours.white,
+    backgroundColor: colours.glassStrong,
     borderWidth: 1,
     borderColor: colours.line,
     borderRadius: radius.xl,
@@ -119,9 +122,9 @@ const styles = StyleSheet.create({
     width: 52,
     height: 52,
     borderRadius: 26,
-    backgroundColor: colours.blueSoft,
     alignItems: 'center',
     justifyContent: 'center',
+    ...softShadow,
   },
   headerText: {
     flex: 1,
@@ -137,10 +140,10 @@ const styles = StyleSheet.create({
   },
   inputWrap: {
     minHeight: 56,
-    borderRadius: radius.md,
+    borderRadius: radius.lg,
     borderWidth: 1,
     borderColor: colours.line,
-    backgroundColor: colours.surface,
+    backgroundColor: colours.white,
     paddingHorizontal: spacing.lg,
     flexDirection: 'row',
     alignItems: 'center',
@@ -163,10 +166,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: spacing.sm,
-    backgroundColor: colours.blueSoft,
+    backgroundColor: colours.tealSoft,
+    borderWidth: 1,
+    borderColor: 'rgba(18,168,158,0.18)',
   },
   locationText: {
-    color: colours.blue,
+    color: colours.tealDark,
     fontWeight: '900',
   },
   disabledLocation: {
@@ -188,7 +193,7 @@ const styles = StyleSheet.create({
   quickChip: {
     minHeight: 38,
     borderRadius: radius.pill,
-    backgroundColor: colours.surface,
+    backgroundColor: colours.surfaceWarm,
     borderWidth: 1,
     borderColor: colours.line,
     paddingHorizontal: spacing.md,

@@ -1,18 +1,20 @@
 import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import React, { useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { MascotSlot } from '../components/MascotSlot';
 import { PrimaryButton } from '../components/PrimaryButton';
 import { ScreenContainer } from '../components/ScreenContainer';
 import { useAuth } from '../context/AuthContext';
-import { colours, elevatedShadow, radius, softShadow, spacing, typography } from '../styles/theme';
+import { colours, elevatedShadow, gradients, radius, softShadow, spacing, typography } from '../styles/theme';
 
 type OfferStage = 'standard' | 'discount';
 
 const benefits = [
   'Unlimited itineraries',
-  'Export and share travel plans',
-  'Smarter travel plan generation',
+  'Export and share trip plans',
+  'Smarter trip plan generation',
   'Premium map features',
   'Future friends and family recommendations',
 ];
@@ -36,14 +38,14 @@ export default function PremiumIntroScreen() {
             headline: 'Keep Premium for less.',
             copy: 'Get the same travel planning tools at a lower monthly price.',
             price: '$5/month',
-            button: 'Buy Premium for $5',
+            button: 'Start Premium for $5',
           }
         : {
             eyebrow: 'Travio Premium',
             headline: 'Plan every trip with fewer limits.',
             copy: 'Turn saved places into polished plans you can keep, refine and share.',
             price: '$8/month',
-            button: 'Buy Premium for $8',
+            button: 'Start Premium for $8',
           },
     [stage]
   );
@@ -92,7 +94,8 @@ export default function PremiumIntroScreen() {
         )}
       </Pressable>
 
-      <View style={styles.hero}>
+      <LinearGradient colors={gradients.premium} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.hero}>
+        <MascotSlot context="premium-upsell" />
         <View style={styles.pill}>
           <Ionicons name="diamond" size={15} color={colours.white} />
           <Text style={styles.pillText}>{offer.eyebrow}</Text>
@@ -103,7 +106,7 @@ export default function PremiumIntroScreen() {
           <Text style={styles.price}>{offer.price}</Text>
           {stage === 'discount' ? <Text style={styles.oldPrice}>$8/month</Text> : null}
         </View>
-      </View>
+      </LinearGradient>
 
       {error ? <Text style={styles.error}>{error}</Text> : null}
 
@@ -123,6 +126,7 @@ export default function PremiumIntroScreen() {
           title={offer.button}
           onPress={buyPremium}
           loading={loadingAction === 'buy'}
+          variant="premium"
           icon={<Ionicons name="diamond-outline" size={18} color={colours.white} />}
         />
         <Text style={styles.helperText}>You will not be charged today. Premium access starts immediately.</Text>
@@ -152,7 +156,7 @@ const styles = StyleSheet.create({
   },
   hero: {
     borderRadius: radius.xl,
-    backgroundColor: colours.ink,
+    backgroundColor: colours.charcoal,
     padding: spacing.xl,
     gap: spacing.md,
     ...elevatedShadow,
@@ -204,7 +208,7 @@ const styles = StyleSheet.create({
   },
   benefitCard: {
     borderRadius: radius.xl,
-    backgroundColor: colours.white,
+    backgroundColor: colours.glassStrong,
     borderWidth: 1,
     borderColor: colours.line,
     padding: spacing.lg,

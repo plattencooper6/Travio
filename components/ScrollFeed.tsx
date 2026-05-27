@@ -2,7 +2,6 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ActivityIndicator,
   DeviceEventEmitter,
   FlatList,
   Image,
@@ -31,6 +30,7 @@ import { Attraction } from '../types/attraction';
 import { colours, radius, spacing, typography } from '../styles/theme';
 import { fallbackTravelImage, locationLabelForAttraction, reliableAttractionImage } from '../lib/placeImages';
 import { RecommendationLabel } from './RecommendationLabel';
+import { LoadingState } from './LoadingState';
 
 type ScrollFeedProps = {
   attractions: Attraction[];
@@ -208,10 +208,12 @@ export function ScrollFeed({
 
   if (!items.length) {
     return (
-      <View style={styles.empty}>
-        <ActivityIndicator color={colours.ink} />
-        <Text style={styles.emptyTitle}>Loading places...</Text>
-      </View>
+      <LoadingState
+        fullBleed
+        title="Finding spots worth saving"
+        copy="Building a visual feed around your destination."
+        mascotContext="loading-destination"
+      />
     );
   }
 
@@ -395,7 +397,13 @@ function FeedPage({
             <Text style={styles.badgeText}>Pass</Text>
           </Animated.View>
 
-          <PlaceBody attraction={item.attraction} destination={destination} isActive={isActive} />
+          <PlaceBody
+            attraction={item.attraction}
+            destination={destination}
+            isActive={isActive}
+            onLike={() => decide('like')}
+            onDislike={() => decide('dislike')}
+          />
         </ImageBackground>
       </Animated.View>
     </GestureDetector>
@@ -406,10 +414,14 @@ function PlaceBody({
   attraction,
   destination,
   isActive,
+  onLike,
+  onDislike,
 }: {
   attraction: Attraction;
   destination: string;
   isActive: boolean;
+  onLike: () => void;
+  onDislike: () => void;
 }) {
   const [detailsVisible, setDetailsVisible] = useState(false);
   const sourceLabel = attraction.source === 'tripadvisor' ? 'Tripadvisor' : 'Travel idea';
@@ -425,7 +437,14 @@ function PlaceBody({
 
   return (
     <View style={styles.bottomPanel}>
-      <Text style={styles.categoryPill}>{attraction.category}</Text>
+      <Text style={styles.vibeCopy}>This place matches your vibe</Text>
+      <View style={styles.heroMetaRow}>
+        <Text style={styles.categoryPill}>{attraction.category}</Text>
+        <View style={styles.ratingChip}>
+          <Ionicons name="star" size={14} color="#FFD166" />
+          <Text style={styles.rating}>{attraction.rating ? attraction.rating.toFixed(1) : 'New'}</Text>
+        </View>
+      </View>
       <Text style={styles.name} numberOfLines={2}>
         {attraction.name}
       </Text>
@@ -435,15 +454,29 @@ function PlaceBody({
           {locationLabel}
         </Text>
       </View>
+      <View style={styles.quickTags}>
+        <Text style={styles.quickTag}>Hidden gem energy</Text>
+        <Text style={styles.quickTag}>{attraction.distanceText || 'Worth the detour'}</Text>
+        <Text style={styles.quickTag}>{attraction.estimatedTime}</Text>
+      </View>
+
+      <View style={styles.actionRail}>
+        <Pressable accessibilityRole="button" accessibilityLabel={`Pass on ${attraction.name}`} onPress={onDislike} style={[styles.feedAction, styles.passAction]}>
+          <Ionicons name="close" size={24} color={colours.coral} />
+        </Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel={`Show details for ${attraction.name}`} onPress={() => setDetailsVisible((visible) => !visible)} style={styles.detailsAction}>
+          <Ionicons name="information-circle-outline" size={18} color={colours.ink} />
+          <Text style={styles.detailsActionText}>{detailsVisible ? 'Hide details' : 'Details'}</Text>
+        </Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel={`Save ${attraction.name}`} onPress={onLike} style={[styles.feedAction, styles.saveAction]}>
+          <Ionicons name="heart" size={23} color={colours.white} />
+        </Pressable>
+      </View>
 
       {detailsVisible ? (
         <View style={styles.revealedDetails}>
           <View style={styles.metaRow}>
             <RecommendationLabel label={attraction.recommendationReason} />
-            <View style={styles.ratingChip}>
-              <Ionicons name="star" size={14} color="#FACC15" />
-              <Text style={styles.rating}>{attraction.rating.toFixed(1)}</Text>
-            </View>
           </View>
           <View style={styles.pillRow}>
             <Text style={[styles.sourcePill, attraction.source === 'tripadvisor' && styles.tripadvisorPill]}>
@@ -483,9 +516,13 @@ function Detail({ icon, value }: { icon: keyof typeof Ionicons.glyphMap; value: 
 
 function LoadingPage({ pageHeight, destination }: { pageHeight: number; destination: string }) {
   return (
-    <View style={[styles.loadingPage, { height: pageHeight }]}>
-      <ActivityIndicator color={colours.ink} />
-      <Text style={styles.loadingTitle}>Loading more {destination} places</Text>
+    <View style={{ height: pageHeight }}>
+      <LoadingState
+        fullBleed
+        title={`Loading more ${destination} places`}
+        copy="A few more photo-first ideas are on the way."
+        mascotContext="loading-destination"
+      />
     </View>
   );
 }
@@ -516,10 +553,10 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   destinationChip: {
-    minHeight: 36,
+    minHeight: 38,
     maxWidth: 320,
-    borderRadius: radius.sm,
-    backgroundColor: 'rgba(18,18,18,0.5)',
+    borderRadius: radius.pill,
+    backgroundColor: 'rgba(24,21,19,0.48)',
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.16)',
     paddingHorizontal: spacing.md,
@@ -534,9 +571,9 @@ const styles = StyleSheet.create({
     fontWeight: '900',
   },
   searchButton: {
-    minHeight: 36,
-    borderRadius: radius.sm,
-    backgroundColor: 'rgba(18,18,18,0.5)',
+    minHeight: 38,
+    borderRadius: radius.pill,
+    backgroundColor: 'rgba(24,21,19,0.48)',
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.16)',
     paddingHorizontal: spacing.md,
@@ -579,7 +616,18 @@ const styles = StyleSheet.create({
   bottomPanel: {
     zIndex: 2,
     paddingHorizontal: spacing.lg,
-    paddingBottom: TAB_BAR_SPACE + spacing.lg,
+    paddingBottom: TAB_BAR_SPACE + spacing.md,
+    gap: spacing.sm,
+  },
+  vibeCopy: {
+    color: 'rgba(255,255,255,0.88)',
+    fontSize: 13,
+    fontWeight: '900',
+  },
+  heroMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
     gap: spacing.sm,
   },
   metaRow: {
@@ -592,8 +640,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    borderRadius: radius.sm,
-    backgroundColor: 'rgba(18,18,18,0.68)',
+    borderRadius: radius.pill,
+    backgroundColor: 'rgba(24,21,19,0.62)',
     paddingHorizontal: spacing.sm,
     paddingVertical: spacing.xs,
   },
@@ -605,9 +653,9 @@ const styles = StyleSheet.create({
   categoryPill: {
     alignSelf: 'flex-start',
     overflow: 'hidden',
-    borderRadius: radius.sm,
-    backgroundColor: colours.white,
-    color: colours.ink,
+    borderRadius: radius.pill,
+    backgroundColor: colours.coral,
+    color: colours.white,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.xs,
     fontWeight: '900',
@@ -649,6 +697,63 @@ const styles = StyleSheet.create({
     color: 'rgba(255,255,255,0.92)',
     fontSize: 15,
     fontWeight: '800',
+  },
+  quickTags: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.xs,
+  },
+  quickTag: {
+    overflow: 'hidden',
+    borderRadius: radius.pill,
+    backgroundColor: 'rgba(255,252,247,0.18)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.18)',
+    color: colours.white,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs,
+    fontSize: 11,
+    fontWeight: '900',
+  },
+  actionRail: {
+    minHeight: 64,
+    borderRadius: radius.xl,
+    backgroundColor: 'rgba(255,252,247,0.18)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.2)',
+    padding: spacing.xs,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.sm,
+  },
+  feedAction: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  passAction: {
+    backgroundColor: colours.white,
+  },
+  saveAction: {
+    backgroundColor: colours.coral,
+  },
+  detailsAction: {
+    flex: 1,
+    minHeight: 52,
+    borderRadius: radius.pill,
+    backgroundColor: colours.white,
+    paddingHorizontal: spacing.md,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.xs,
+  },
+  detailsActionText: {
+    color: colours.ink,
+    fontWeight: '900',
   },
   revealedDetails: {
     gap: spacing.sm,
@@ -702,7 +807,7 @@ const styles = StyleSheet.create({
   reasonChip: {
     alignSelf: 'flex-start',
     borderRadius: radius.pill,
-    backgroundColor: 'rgba(36,107,254,0.86)',
+    backgroundColor: 'rgba(18,168,158,0.88)',
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
     flexDirection: 'row',
@@ -714,19 +819,6 @@ const styles = StyleSheet.create({
     color: colours.white,
     fontSize: 12,
     fontWeight: '900',
-  },
-  loadingPage: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: spacing.xl,
-    paddingBottom: TAB_BAR_SPACE,
-    gap: spacing.md,
-    backgroundColor: colours.cream,
-  },
-  loadingTitle: {
-    ...typography.h2,
-    color: colours.ink,
-    textAlign: 'center',
   },
   empty: {
     flex: 1,

@@ -4,6 +4,7 @@ import { router } from 'expo-router';
 import React, { useState } from 'react';
 import { Alert, StyleSheet, Text, View } from 'react-native';
 import { DestinationSearch } from '../components/DestinationSearch';
+import { MascotSlot } from '../components/MascotSlot';
 import { ScreenContainer } from '../components/ScreenContainer';
 import { useAppData } from '../context/AppDataContext';
 import { reverseGeocodeWithLocationIq } from '../lib/locationIq';
@@ -40,9 +41,10 @@ export default function DestinationScreen() {
   };
 
   return (
-    <ScreenContainer showTabs title="Discover" subtitle="Choose a destination and Travio will build a swipeable list of places.">
+    <ScreenContainer showTabs title="Discover" subtitle="Pick a place and Travio will build a swipeable visual feed.">
       {selectedDestination ? (
         <View style={styles.current}>
+          <MascotSlot context="first-swipe" />
           <View style={styles.currentIcon}>
             <Ionicons name="checkmark" size={20} color={colours.green} />
           </View>
@@ -55,8 +57,9 @@ export default function DestinationScreen() {
 
       {loadingLocation ? (
         <View style={styles.loadingLocation}>
-          <Ionicons name="locate-outline" size={18} color={colours.blue} />
-          <Text style={styles.loadingLocationText}>Finding your nearest town or area...</Text>
+          <MascotSlot context="location-permission" />
+          <Ionicons name="locate-outline" size={18} color={colours.tealDark} />
+          <Text style={styles.loadingLocationText}>Finding your nearest town or area</Text>
         </View>
       ) : null}
 
@@ -73,7 +76,7 @@ export default function DestinationScreen() {
 const styles = StyleSheet.create({
   current: {
     borderRadius: radius.xl,
-    backgroundColor: colours.white,
+    backgroundColor: colours.glassStrong,
     borderWidth: 1,
     borderColor: colours.line,
     padding: spacing.lg,
@@ -106,7 +109,7 @@ const styles = StyleSheet.create({
   loadingLocation: {
     minHeight: 48,
     borderRadius: radius.lg,
-    backgroundColor: colours.blueSoft,
+    backgroundColor: colours.tealSoft,
     borderWidth: 1,
     borderColor: colours.line,
     paddingHorizontal: spacing.md,
@@ -115,7 +118,7 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   loadingLocationText: {
-    color: colours.blue,
+    color: colours.tealDark,
     fontWeight: '900',
   },
 });

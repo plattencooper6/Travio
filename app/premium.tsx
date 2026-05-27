@@ -1,26 +1,20 @@
 import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 import React, { useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { MascotSlot } from '../components/MascotSlot';
 import { PrimaryButton } from '../components/PrimaryButton';
 import { ScreenContainer } from '../components/ScreenContainer';
 import { useAuth } from '../context/AuthContext';
-import { colours, elevatedShadow, radius, softShadow, spacing, typography } from '../styles/theme';
+import { colours, elevatedShadow, gradients, radius, softShadow, spacing, typography } from '../styles/theme';
 
 const premiumBenefits = [
-<<<<<<< Updated upstream
-  { icon: 'map' as const, title: 'Unlimited travel plans', copy: 'Plan more than one trip or create multiple versions for the same destination.' },
+  { icon: 'map' as const, title: 'Unlimited trip plans', copy: 'Plan more than one trip or create multiple versions for the same destination.' },
   { icon: 'wallet' as const, title: 'Apple Wallet travel passes', copy: 'Keep your itinerary ready in Apple Wallet for faster access during trips.' },
-  { icon: 'download' as const, title: 'Export/download PDF', copy: 'Save a clean PDF version of your travel plan for sharing or offline use.' },
+  { icon: 'download' as const, title: 'Export/download PDF', copy: 'Save a clean PDF version of your trip plan for sharing or offline use.' },
   { icon: 'sparkles' as const, title: 'Smarter map planning', copy: 'Turn saved places into more useful plans as Travio grows.' },
   { icon: 'people' as const, title: 'Friends and family recommendations', copy: 'Use trusted travel signals to surface places people close to you liked.' },
   { icon: 'navigate' as const, title: 'Advanced route planning later', copy: 'Future route planning for time, distance and opening hours.' },
-=======
-  { icon: 'calendar' as const, title: 'Unlimited itineraries', copy: 'Create more trip plans and compare different versions for the same destination.' },
-  { icon: 'share-outline' as const, title: 'Export and share plans', copy: 'Send clean travel plan PDFs through the native share sheet.' },
-  { icon: 'sparkles' as const, title: 'Smarter plan generation', copy: 'Use saved places, area grouping and travel order to shape each itinerary.' },
-  { icon: 'map' as const, title: 'Premium map features', copy: 'Unlock richer planning tools around saved places and route previews.' },
-  { icon: 'people' as const, title: 'Future group recommendations', copy: 'Prepare for friends and family travel signals as Travio grows.' },
->>>>>>> Stashed changes
 ];
 
 export default function PremiumScreen() {
@@ -48,21 +42,18 @@ export default function PremiumScreen() {
   return (
     <ScreenContainer
       showTabs
-      title="Travio Premium"
-      subtitle="More planning power for trips with more moving parts."
+      title="Premium"
+      subtitle="More room to plan, export, and keep trips polished."
     >
-      <View style={styles.hero}>
+      <LinearGradient colors={gradients.premium} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.hero}>
+        <MascotSlot context="premium-upsell" />
         <View style={styles.heroPill}>
           <Ionicons name="diamond" size={15} color={colours.white} />
           <Text style={styles.heroPillText}>{isPremium ? 'Premium active' : 'Premium plan'}</Text>
         </View>
-        <Text style={styles.heroTitle}>{isPremium ? 'You have Travio Premium.' : 'Plan and share every trip.'}</Text>
+        <Text style={styles.heroTitle}>{isPremium ? 'Premium is active.' : 'Plan every trip without the ceiling.'}</Text>
         <Text style={styles.heroCopy}>
-<<<<<<< Updated upstream
-          Free includes one generated travel plan with unlimited saved places. Premium adds unlimited plans, Apple Wallet passes, export and smarter map tools.
-=======
-          Unlimited itineraries, cleaner exports, smarter planning and premium map features.
->>>>>>> Stashed changes
+          Free includes one generated trip with unlimited saved places. Premium adds unlimited trips, Apple Wallet passes, exports, and smarter map tools.
         </Text>
         <View style={styles.priceRow}>
           <Text style={styles.price}>$8/month</Text>
@@ -77,29 +68,24 @@ export default function PremiumScreen() {
           </View>
         ) : (
           <PrimaryButton
-            title="Buy Premium"
+            title="Start Premium"
             onPress={buyPremium}
             loading={loading}
+            variant="premium"
             icon={<Ionicons name="diamond-outline" size={18} color={colours.white} />}
           />
         )}
         {loading ? <ActivityIndicator color={colours.white} /> : null}
-      </View>
+      </LinearGradient>
 
       <View style={styles.compareCard}>
-        <Text style={styles.sectionTitle}>What Premium includes</Text>
+        <Text style={styles.sectionTitle}>Free vs Premium</Text>
         <TierRow label="Saved places" free="Unlimited" premium="Unlimited" />
         <TierRow label="Travel plans" free="1" premium="Unlimited" />
-<<<<<<< Updated upstream
         <TierRow label="Apple Wallet passes" free="Premium" premium="Included" />
         <TierRow label="Export/download" free="Premium" premium="Included" />
         <TierRow label="Smarter planning" free="Basic" premium="Included" />
         <TierRow label="Friend/family signals" free="Preview" premium="Included" />
-=======
-        <TierRow label="Export and share" free="Upgrade" premium="Included" />
-        <TierRow label="Smarter planning" free="Standard" premium="Included" />
-        <TierRow label="Premium map tools" free="Limited" premium="Included" />
->>>>>>> Stashed changes
       </View>
 
       <View style={styles.benefitGrid}>
@@ -144,7 +130,7 @@ function BenefitCard({
 const styles = StyleSheet.create({
   hero: {
     borderRadius: radius.xl,
-    backgroundColor: colours.ink,
+    backgroundColor: colours.charcoal,
     padding: spacing.xl,
     gap: spacing.md,
     ...elevatedShadow,
@@ -219,7 +205,7 @@ const styles = StyleSheet.create({
   },
   compareCard: {
     borderRadius: radius.xl,
-    backgroundColor: colours.white,
+    backgroundColor: colours.glassStrong,
     borderWidth: 1,
     borderColor: colours.line,
     padding: spacing.lg,
@@ -233,7 +219,7 @@ const styles = StyleSheet.create({
   tierRow: {
     minHeight: 44,
     borderRadius: radius.md,
-    backgroundColor: colours.surface,
+    backgroundColor: colours.surfaceWarm,
     paddingHorizontal: spacing.md,
     flexDirection: 'row',
     alignItems: 'center',
@@ -261,7 +247,7 @@ const styles = StyleSheet.create({
   },
   benefitCard: {
     borderRadius: radius.xl,
-    backgroundColor: colours.white,
+    backgroundColor: colours.glassStrong,
     borderWidth: 1,
     borderColor: colours.line,
     padding: spacing.lg,
@@ -272,7 +258,7 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: colours.creamDeep,
+    backgroundColor: colours.coralSoft,
     alignItems: 'center',
     justifyContent: 'center',
   },

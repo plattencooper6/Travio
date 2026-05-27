@@ -81,10 +81,10 @@ export function HoverRevealCard({ attraction, onAddToItinerary, onReveal }: Hove
         <View style={styles.bottom}>
           <View style={styles.metaRow}>
             <Text style={styles.category}>{attraction.category}</Text>
-            <Text style={styles.hint}>Hold for 3 seconds to see more.</Text>
+            <Text style={styles.hint}>Plan your day around this</Text>
           </View>
           <Text style={styles.name}>{attraction.name}</Text>
-          <Text style={styles.swipeHint}>Swipe right to save. Swipe left to skip.</Text>
+          <Text style={styles.swipeHint}>Add this to your trip or keep exploring.</Text>
         </View>
         <Animated.View pointerEvents={detailsVisible ? 'auto' : 'none'} style={[styles.details, detailStyle]}>
           <View style={styles.detailsHeader}>
@@ -102,7 +102,7 @@ export function HoverRevealCard({ attraction, onAddToItinerary, onReveal }: Hove
             <Detail label="Best time" value={attraction.bestTimeToVisit} />
             <Detail label="Reviews" value={attraction.reviewSummary} />
           </View>
-          <PrimaryButton title="Save to Map" onPress={() => onAddToItinerary?.(attraction)} />
+          <PrimaryButton title="Add to trip" onPress={() => onAddToItinerary?.(attraction)} />
         </Animated.View>
       </ImageBackground>
     </Pressable>

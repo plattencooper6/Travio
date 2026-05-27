@@ -60,16 +60,13 @@ function assertOtpRequestInput(input: SignUpInput | LoginInput) {
 
 function assertOtpCode(input: VerifyOtpInput) {
   const email = normaliseEmail(input.email);
-  const code = input.code.replace(/\D/g, '').slice(0, 6);
+  const code = input.code.trim().replace(/\s+/g, '');
 
   if (!isValidEmail(email)) {
     throw new Error('Please enter a valid email address.');
   }
   if (!code) {
-    throw new Error('Enter the 6-digit code from your email.');
-  }
-  if (code.length !== 6) {
-    throw new Error('The code must be exactly 6 digits.');
+    throw new Error('Enter the token from your email.');
   }
 
   return { email, code };

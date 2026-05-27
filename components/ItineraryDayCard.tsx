@@ -36,7 +36,7 @@ export function ItineraryDayCard({ day, checkedItems = {}, onToggleItem }: Itine
                 <Ionicons
                   name={checked ? 'checkmark' : 'time-outline'}
                   size={checked ? 18 : 15}
-                  color={checked ? colours.white : colours.blue}
+                  color={checked ? colours.white : colours.coral}
                 />
               </View>
               <View style={styles.itemBody}>
@@ -60,7 +60,7 @@ export function ItineraryDayCard({ day, checkedItems = {}, onToggleItem }: Itine
 
 const styles = StyleSheet.create({
   card: {
-    borderRadius: radius.lg,
+    borderRadius: radius.xl,
     backgroundColor: colours.white,
     borderWidth: 1,
     borderColor: colours.line,
@@ -94,7 +94,7 @@ const styles = StyleSheet.create({
     width: 34,
     height: 34,
     borderRadius: 17,
-    backgroundColor: colours.blueSoft,
+    backgroundColor: colours.coralSoft,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -106,7 +106,7 @@ const styles = StyleSheet.create({
     gap: 3,
   },
   time: {
-    color: colours.blue,
+    color: colours.coralDark,
     fontWeight: '900',
     fontSize: 12,
   },

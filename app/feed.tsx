@@ -1,8 +1,9 @@
-import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { DestinationSearch } from '../components/DestinationSearch';
+import { EmptyState } from '../components/EmptyState';
+import { LoadingState } from '../components/LoadingState';
 import { ScreenContainer } from '../components/ScreenContainer';
 import { ScrollFeed } from '../components/ScrollFeed';
 import { useAppData } from '../context/AppDataContext';
@@ -16,7 +17,7 @@ import {
 import { rankAttractions } from '../lib/recommendationAlgorithm';
 import { Attraction } from '../types/attraction';
 import { FriendTravel } from '../types/friendTravel';
-import { colours, radius, spacing, typography } from '../styles/theme';
+import { colours, spacing } from '../styles/theme';
 
 export default function FeedScreen() {
   const { user } = useAuth();
@@ -143,7 +144,7 @@ export default function FeedScreen() {
 
   if (!selectedDestination) {
     return (
-      <ScreenContainer showTabs title="Discover" subtitle="Choose a destination to start discovering places.">
+      <ScreenContainer showTabs title="Discover" subtitle="Find spots worth saving, then turn them into a plan.">
         <DestinationSearch onSelect={selectDestination} />
       </ScreenContainer>
     );
@@ -152,19 +153,22 @@ export default function FeedScreen() {
   return (
     <ScreenContainer showTabs scroll={false} contentStyle={styles.screen}>
       {loading ? (
-        <View style={styles.state}>
-          <ActivityIndicator color={colours.ink} />
-          <Text style={styles.stateTitle}>Finding places for {selectedDestination}</Text>
-          <Text style={styles.stateText}>Loading travel ideas, photos and recommendation signals.</Text>
-          <View style={styles.loadingPreview}>
-            <View style={styles.loadingBlock} />
-            <View style={[styles.loadingBlock, styles.loadingBlockShort]} />
-          </View>
-        </View>
+        <LoadingState
+          fullBleed
+          title={`Finding places for ${selectedDestination}`}
+          copy="Loading photo-first travel ideas that match your vibe."
+          mascotContext="loading-destination"
+        />
       ) : error ? (
         <View style={styles.state}>
-          <Ionicons name="warning-outline" size={42} color={colours.coral} />
-          <Text style={styles.stateText}>{error}</Text>
+          <EmptyState
+            title="Could not load Discover"
+            copy={error}
+            icon="warning-outline"
+            actionLabel="Choose another destination"
+            onAction={() => router.push('/destination')}
+            mascotContext="error-state"
+          />
         </View>
       ) : (
         <ScrollFeed
@@ -189,40 +193,15 @@ const styles = StyleSheet.create({
     paddingTop: 0,
     paddingBottom: 0,
     backgroundColor: colours.charcoal,
+    width: '100%',
+    maxWidth: '100%',
   },
   state: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: spacing.md,
-    backgroundColor: colours.white,
-    paddingHorizontal: spacing.xl,
+    backgroundColor: colours.cream,
+    paddingHorizontal: spacing.lg,
     paddingBottom: 116,
-  },
-  stateText: {
-    color: colours.muted,
-    fontWeight: '700',
-    textAlign: 'center',
-    lineHeight: 20,
-  },
-  stateTitle: {
-    ...typography.h2,
-    color: colours.ink,
-    textAlign: 'center',
-  },
-  loadingPreview: {
-    width: '100%',
-    maxWidth: 320,
-    gap: spacing.sm,
-    marginTop: spacing.md,
-  },
-  loadingBlock: {
-    height: 14,
-    borderRadius: radius.pill,
-    backgroundColor: colours.line,
-  },
-  loadingBlockShort: {
-    width: '68%',
-    alignSelf: 'center',
   },
 });

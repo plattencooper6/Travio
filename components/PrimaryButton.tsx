@@ -5,7 +5,7 @@ import { colours, radius, shadow, spacing } from '../styles/theme';
 type PrimaryButtonProps = {
   title: string;
   onPress: () => void;
-  variant?: 'primary' | 'secondary' | 'ghost' | 'danger';
+  variant?: 'primary' | 'secondary' | 'ghost' | 'danger' | 'premium' | 'locked';
   disabled?: boolean;
   loading?: boolean;
   icon?: React.ReactNode;
@@ -32,11 +32,11 @@ export function PrimaryButton({
       ]}
     >
       {loading ? (
-        <ActivityIndicator color={variant === 'primary' ? colours.white : colours.ink} />
+        <ActivityIndicator color={variant === 'primary' || variant === 'danger' || variant === 'premium' || variant === 'locked' ? colours.white : colours.ink} />
       ) : (
         <View style={styles.content}>
           {icon}
-          <Text style={[styles.text, variant === 'primary' || variant === 'danger' ? styles.lightText : null]}>
+          <Text style={[styles.text, variant === 'primary' || variant === 'danger' || variant === 'premium' || variant === 'locked' ? styles.lightText : null]}>
             {title}
           </Text>
         </View>
@@ -47,11 +47,13 @@ export function PrimaryButton({
 
 const styles = StyleSheet.create({
   button: {
-    minHeight: 56,
+    minHeight: 58,
     borderRadius: radius.pill,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: spacing.lg,
+    paddingHorizontal: spacing.xl,
+    borderWidth: 1,
+    borderColor: 'transparent',
   },
   content: {
     flexDirection: 'row',
@@ -59,19 +61,29 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   primary: {
-    backgroundColor: colours.blue,
+    backgroundColor: colours.coral,
     ...shadow,
   },
   secondary: {
-    backgroundColor: colours.surface,
+    backgroundColor: colours.glassStrong,
     borderWidth: 1,
     borderColor: colours.line,
   },
   ghost: {
     backgroundColor: 'transparent',
+    borderColor: 'transparent',
   },
   danger: {
-    backgroundColor: colours.coral,
+    backgroundColor: colours.danger,
+  },
+  premium: {
+    backgroundColor: colours.charcoal,
+    borderColor: 'rgba(255,255,255,0.12)',
+    ...shadow,
+  },
+  locked: {
+    backgroundColor: colours.lavender,
+    ...shadow,
   },
   pressed: {
     opacity: 0.82,
@@ -84,6 +96,7 @@ const styles = StyleSheet.create({
     color: colours.ink,
     fontSize: 16,
     fontWeight: '900',
+    textAlign: 'center',
   },
   lightText: {
     color: colours.white,

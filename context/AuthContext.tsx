@@ -163,7 +163,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setUser(null);
       setSession(null);
       setPremiumIntro(DEFAULT_PREMIUM_INTRO);
-      setAuthNotice('We sent a 6-digit Travio code to your email.');
+      setAuthNotice('We sent a Travio sign-in token to your email.');
       return result;
     },
     [rememberPendingOtp]
@@ -206,7 +206,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     const result = await loginWithEmail(pendingOtp);
     await rememberPendingOtp(result);
-    setAuthNotice('New 6-digit code sent.');
+    setAuthNotice('New Travio token sent.');
   }, [pendingOtp, rememberPendingOtp]);
 
   const clearPendingOtp = useCallback(async () => {

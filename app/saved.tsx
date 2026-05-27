@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import React, { useMemo, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { EmptyState } from '../components/EmptyState';
 import { PrimaryButton } from '../components/PrimaryButton';
 import { SavedPlaceList } from '../components/SavedPlaceList';
 import { ScreenContainer } from '../components/ScreenContainer';
@@ -45,16 +46,16 @@ export default function SavedScreen() {
   };
 
   return (
-    <ScreenContainer showTabs title="Saved Places" subtitle="Your map updates automatically when you swipe right.">
+    <ScreenContainer showTabs title="Saved" subtitle="Save places you actually care about, then shape them into a trip.">
       {savedAttractions.length === 0 ? (
-        <View style={styles.empty}>
-          <View style={styles.emptyIcon}>
-            <Ionicons name="heart-outline" size={38} color={colours.blue} />
-          </View>
-          <Text style={styles.emptyTitle}>No places saved yet.</Text>
-          <Text style={styles.emptyCopy}>Swipe right on attractions in Discover and Travio will add them here.</Text>
-          <PrimaryButton title="Go to Discover" onPress={() => router.push('/feed')} icon={<Ionicons name="compass-outline" size={18} color={colours.white} />} />
-        </View>
+        <EmptyState
+          title="No places saved yet"
+          copy="Find spots worth saving in Discover and they will land here with photos, map shortcuts, and trip context."
+          icon="heart-outline"
+          actionLabel="Find spots worth saving"
+          onAction={() => router.push('/feed')}
+          mascotContext="empty-saved"
+        />
       ) : (
         <>
           <View style={styles.summaryCard}>
@@ -64,17 +65,42 @@ export default function SavedScreen() {
             </View>
             {!user?.isPremium ? (
               <View style={styles.limitWrap}>
-                <Text style={styles.limitText}>{Math.min(itineraries.length, 1)}/1 free travel plan</Text>
-                <Text style={styles.limitSubtext}>Unlimited saved places on your map.</Text>
+                <Text style={styles.limitText}>{Math.min(itineraries.length, 1)}/1 free trip plan</Text>
+                <Text style={styles.limitSubtext}>Saved places stay unlimited on your map.</Text>
                 <View style={styles.limitTrack}>
                   <View style={[styles.limitFill, { width: itineraries.length ? '100%' : '12%' }]} />
                 </View>
               </View>
             ) : (
               <View style={styles.premiumPill}>
-                <Ionicons name="diamond" size={14} color={colours.blue} />
+                <Ionicons name="diamond" size={14} color={colours.coral} />
                 <Text style={styles.premiumText}>Unlimited</Text>
               </View>
+            )}
+          </View>
+          <View style={styles.itineraryPanel}>
+            <View style={styles.itineraryPanelHeader}>
+              <View>
+                <Text style={styles.sectionEyebrow}>Organise</Text>
+                <Text style={styles.sectionTitle}>Trips from your saves</Text>
+              </View>
+              <Pressable accessibilityRole="button" onPress={() => router.push('/plans')} style={styles.iconButton}>
+                <Ionicons name="calendar-outline" size={18} color={colours.ink} />
+              </Pressable>
+            </View>
+            {itineraries.length ? (
+              <View style={styles.tripChips}>
+                {itineraries.slice(0, 4).map((itinerary) => (
+                  <Pressable key={itinerary.id} onPress={() => router.push('/plans')} style={styles.tripChip}>
+                    <Ionicons name="sparkles-outline" size={14} color={colours.tealDark} />
+                    <Text style={styles.tripChipText} numberOfLines={1}>
+                      {itinerary.destination} · {itinerary.days.length} day{itinerary.days.length === 1 ? '' : 's'}
+                    </Text>
+                  </Pressable>
+                ))}
+              </View>
+            ) : (
+              <Text style={styles.itineraryCopy}>Your next day out starts here. Generate a trip when you are ready.</Text>
             )}
           </View>
           <View style={styles.sortRow}>
@@ -92,7 +118,7 @@ export default function SavedScreen() {
             })}
           </View>
           <PrimaryButton title="Clear Saved Places" variant="secondary" onPress={confirmClearSaved} />
-          <SavedPlaceList places={sortedPlaces} onRemove={removeSavedPlace} />
+          <SavedPlaceList places={sortedPlaces} onRemove={removeSavedPlace} onOpenMap={() => router.push('/map')} />
         </>
       )}
     </ScreenContainer>
@@ -102,7 +128,7 @@ export default function SavedScreen() {
 const styles = StyleSheet.create({
   summaryCard: {
     borderRadius: radius.xl,
-    backgroundColor: colours.ink,
+    backgroundColor: colours.charcoal,
     padding: spacing.xl,
     gap: spacing.md,
     ...softShadow,
@@ -145,7 +171,7 @@ const styles = StyleSheet.create({
   premiumPill: {
     alignSelf: 'flex-start',
     borderRadius: radius.pill,
-    backgroundColor: colours.blueSoft,
+    backgroundColor: colours.coralSoft,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
     flexDirection: 'row',
@@ -153,8 +179,63 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
   },
   premiumText: {
-    color: colours.blue,
+    color: colours.coralDark,
     fontWeight: '900',
+  },
+  itineraryPanel: {
+    borderRadius: radius.xl,
+    backgroundColor: colours.glassStrong,
+    borderWidth: 1,
+    borderColor: colours.line,
+    padding: spacing.lg,
+    gap: spacing.md,
+    ...softShadow,
+  },
+  itineraryPanelHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.md,
+  },
+  sectionEyebrow: {
+    color: colours.coralDark,
+    fontSize: 12,
+    fontWeight: '900',
+    textTransform: 'uppercase',
+  },
+  sectionTitle: {
+    ...typography.h2,
+    color: colours.ink,
+  },
+  iconButton: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    backgroundColor: colours.surfaceWarm,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  tripChips: {
+    gap: spacing.sm,
+  },
+  tripChip: {
+    minHeight: 42,
+    borderRadius: radius.pill,
+    backgroundColor: colours.tealSoft,
+    paddingHorizontal: spacing.md,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+  },
+  tripChipText: {
+    flex: 1,
+    color: colours.tealDark,
+    fontWeight: '900',
+  },
+  itineraryCopy: {
+    color: colours.muted,
+    lineHeight: 20,
+    fontWeight: '700',
   },
   sortRow: {
     flexDirection: 'row',
@@ -170,8 +251,8 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.sm,
   },
   activeSortChip: {
-    backgroundColor: colours.ink,
-    borderColor: colours.ink,
+    backgroundColor: colours.coral,
+    borderColor: colours.coral,
   },
   sortText: {
     color: colours.muted,
@@ -180,35 +261,5 @@ const styles = StyleSheet.create({
   },
   activeSortText: {
     color: colours.white,
-  },
-  empty: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    minHeight: 420,
-    borderRadius: radius.xl,
-    backgroundColor: colours.white,
-    borderWidth: 1,
-    borderColor: colours.line,
-    padding: spacing.xl,
-    gap: spacing.md,
-    ...softShadow,
-  },
-  emptyIcon: {
-    width: 82,
-    height: 82,
-    borderRadius: 41,
-    backgroundColor: colours.blueSoft,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  emptyTitle: {
-    ...typography.h2,
-    color: colours.ink,
-    textAlign: 'center',
-  },
-  emptyCopy: {
-    ...typography.body,
-    color: colours.muted,
-    textAlign: 'center',
   },
 });

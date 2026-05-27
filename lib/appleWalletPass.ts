@@ -2,6 +2,7 @@ import * as FileSystem from 'expo-file-system/legacy';
 import { Platform } from 'react-native';
 import { Itinerary } from '../types/itinerary';
 import { User } from '../types/user';
+import { canUseOptionalLocalBackend, normaliseOptionalLocalUrl } from './localBackend';
 
 declare const process: {
   env?: {
@@ -34,16 +35,21 @@ function safeFileName(value: string) {
   return cleaned || 'travio-trip';
 }
 
-function walletPassEndpoint() {
-  const explicitUrl = process.env?.EXPO_PUBLIC_WALLET_PASS_URL?.trim();
+function configuredWalletPassEndpoint() {
+  const explicitUrl = normaliseOptionalLocalUrl(process.env?.EXPO_PUBLIC_WALLET_PASS_URL?.trim());
   if (explicitUrl) return explicitUrl;
 
-  const tripadvisorProxy = process.env?.EXPO_PUBLIC_TRIPADVISOR_PROXY_URL?.trim();
+  const tripadvisorProxy = normaliseOptionalLocalUrl(process.env?.EXPO_PUBLIC_TRIPADVISOR_PROXY_URL?.trim());
   if (tripadvisorProxy) {
     return tripadvisorProxy.replace(/\/tripadvisor\/?$/, '/apple-wallet/pass');
   }
 
   return 'http://localhost:8787/apple-wallet/pass';
+}
+
+async function walletPassEndpoint() {
+  const endpoint = configuredWalletPassEndpoint();
+  return (await canUseOptionalLocalBackend(endpoint)) ? endpoint : undefined;
 }
 
 function arrayBufferToBase64(buffer: ArrayBuffer) {
@@ -70,7 +76,12 @@ export async function requestAppleWalletPass(user: User | null | undefined, itin
     };
   }
 
-  const response = await fetch(walletPassEndpoint(), {
+  const endpoint = await walletPassEndpoint();
+  if (!endpoint) {
+    throw new Error('Apple Wallet export needs the Travio local backend. The rest of the app can keep running without it.');
+  }
+
+  const response = await fetch(endpoint, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',

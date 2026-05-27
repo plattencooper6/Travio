@@ -25,7 +25,7 @@ export function InterestSelector({ options, selected, onChange }: InterestSelect
             onPress={() => toggle(option)}
             style={[styles.chip, active && styles.activeChip]}
           >
-            {active ? <Ionicons name="checkmark-circle" size={16} color={colours.blue} /> : null}
+            {active ? <Ionicons name="checkmark-circle" size={16} color={colours.coral} /> : null}
             <Text style={[styles.chipText, active && styles.activeText]}>{option}</Text>
           </Pressable>
         );
@@ -45,7 +45,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
     borderWidth: 1,
     borderColor: colours.line,
-    backgroundColor: colours.surface,
+    backgroundColor: colours.white,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
     flexDirection: 'row',
@@ -53,14 +53,14 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
   },
   activeChip: {
-    borderColor: colours.blue,
-    backgroundColor: colours.blueSoft,
+    borderColor: colours.coral,
+    backgroundColor: colours.coralSoft,
   },
   chipText: {
     color: colours.inkSoft,
     fontWeight: '900',
   },
   activeText: {
-    color: colours.blue,
+    color: colours.coralDark,
   },
 });

@@ -1,10 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
-<<<<<<< Updated upstream
 import * as Location from 'expo-location';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
-=======
->>>>>>> Stashed changes
 import { router } from 'expo-router';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -24,15 +21,13 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
+import { MascotSlot } from '../components/MascotSlot';
 import { PrimaryButton } from '../components/PrimaryButton';
 import { ScreenContainer } from '../components/ScreenContainer';
 import { useAppData } from '../context/AppDataContext';
-<<<<<<< Updated upstream
 import { useAuth } from '../context/AuthContext';
 import { requestAppleWalletPass, writeAppleWalletPassFile } from '../lib/appleWalletPass';
 import { buildSavedItinerary, generateItinerary, itineraryToHtml, itineraryToText } from '../lib/itineraryGenerator';
-=======
->>>>>>> Stashed changes
 import { fallbackTravelImage, locationLabelForAttraction, reliableAttractionImage } from '../lib/placeImages';
 import { buildLocationIqTileUrl, getLocationIqDirections, LocationIqCoordinates, LocationIqRoute } from '../lib/locationIq';
 import {
@@ -46,6 +41,7 @@ import {
   TransportMode,
 } from '../lib/routeMap';
 import { Attraction } from '../types/attraction';
+import { Itinerary } from '../types/itinerary';
 import { colours, radius, softShadow, spacing, typography } from '../styles/theme';
 
 const transportModeOptions: Array<{ value: TransportMode; label: string; icon: keyof typeof Ionicons.glyphMap }> = [
@@ -54,7 +50,6 @@ const transportModeOptions: Array<{ value: TransportMode; label: string; icon: k
   { value: 'transit', label: 'Transit', icon: 'train-outline' },
 ];
 
-<<<<<<< Updated upstream
 const FREE_ITINERARY_LIMIT = 1;
 type SortMode = 'closest' | 'day' | 'saved';
 type ItineraryOption = {
@@ -110,16 +105,6 @@ export default function MapScreen() {
       return isPremium ? [savedOption, ...generatedOptions] : [generatedOptions[0] ?? savedOption];
     },
     [destination, isPremium, itineraries, savedTravelPlan]
-=======
-export default function MapScreen() {
-  const { savedAttractions, selectedDestination, removeSavedPlace } = useAppData();
-  const [transportMode, setTransportMode] = useState<TransportMode>('driving');
-  const [useOptimisedRoute, setUseOptimisedRoute] = useState(true);
-  const destination = selectedDestination || 'your trip';
-  const routeStops = useMemo(
-    () => buildRouteStops(savedAttractions, useOptimisedRoute),
-    [savedAttractions, useOptimisedRoute]
->>>>>>> Stashed changes
   );
   const selectedOption = itineraryOptions.find((option) => option.id === selectedItineraryId) ?? itineraryOptions[0];
   const selectedAttractions = useMemo(
@@ -218,7 +203,35 @@ export default function MapScreen() {
     }
   };
 
-<<<<<<< Updated upstream
+  const createGeneratedItinerary = async () => {
+    if (!savedAttractions.length) {
+      Alert.alert('No saved places', 'Save a few places from Discover before creating a trip plan.');
+      return;
+    }
+
+    if (freeLimitReached) {
+      Alert.alert('Premium feature', 'Free accounts can create one trip plan. Activate Premium for unlimited plans.');
+      router.push('/premium');
+      return;
+    }
+
+    try {
+      const numberOfDays = Math.min(3, Math.max(1, Math.ceil(savedAttractions.length / 3)));
+      const itinerary = generateItinerary(destination, savedAttractions, {
+        numberOfDays,
+        startTime: '09:00',
+        travelPace: preferences.preferredTravelPace,
+      });
+      await addItinerary(itinerary);
+      setSelectedItineraryId(itinerary.id);
+    } catch (error) {
+      Alert.alert(
+        'Create plan failed',
+        error instanceof Error ? error.message : 'Travio could not create a trip plan right now.'
+      );
+    }
+  };
+
   const download = async () => {
     if (!selectedAttractions.length) return;
     if (!user?.isPremium) {
@@ -231,7 +244,7 @@ export default function MapScreen() {
       const file = await Print.printToFileAsync({ html: itineraryToHtml(selectedTravelPlan) });
       const canShare = await Sharing.isAvailableAsync();
       if (canShare) {
-        await Sharing.shareAsync(file.uri, { mimeType: 'application/pdf', dialogTitle: 'Share Travio travel plan' });
+        await Sharing.shareAsync(file.uri, { mimeType: 'application/pdf', dialogTitle: 'Share Travio trip plan' });
       } else {
         Alert.alert('Travel plan ready', itineraryToText(selectedTravelPlan));
       }
@@ -269,8 +282,11 @@ export default function MapScreen() {
       } else {
         await Linking.openURL(fileUri);
       }
-    } catch {
-      Alert.alert('Apple Wallet export failed', 'Travio could not prepare your Apple Wallet pass. Try again in a moment.');
+    } catch (error) {
+      Alert.alert(
+        'Apple Wallet export failed',
+        error instanceof Error ? error.message : 'Travio could not prepare your Apple Wallet pass. Try again in a moment.'
+      );
     }
   };
 
@@ -338,7 +354,7 @@ function ItinerarySelector({
     <View style={styles.itinerarySelector}>
       <View style={styles.itinerarySelectorHeader}>
         <View style={styles.itineraryTitleBlock}>
-          <Text style={styles.itineraryEyebrow}>Current itinerary</Text>
+          <Text style={styles.itineraryEyebrow}>Current trip</Text>
           <Text style={styles.itinerarySelectedName} numberOfLines={1}>
             {selected?.name ?? 'Saved places'}
           </Text>
@@ -379,8 +395,8 @@ function ItinerarySelector({
         })}
         {isPremium && canCreate ? (
           <Pressable accessibilityRole="button" onPress={onCreate} style={styles.itineraryTabCreate}>
-            <Ionicons name="add-circle-outline" size={16} color={colours.blue} />
-            <Text style={styles.itineraryTabCreateText}>New itinerary</Text>
+            <Ionicons name="add-circle-outline" size={16} color={colours.tealDark} />
+            <Text style={styles.itineraryTabCreateText}>New trip</Text>
           </Pressable>
         ) : null}
       </ScrollView>
@@ -411,7 +427,7 @@ function MapPanel({
         <View style={styles.cleanMapTitleBlock}>
           <Text style={styles.cleanMapTitle}>{destination}</Text>
           <Text style={styles.cleanMapSubtitle}>
-            {routeOrderLoading ? 'Optimising route with LocationIQ...' : stops.length ? `${stops.length} mapped stops` : 'No mapped stops yet'}
+            {routeOrderLoading ? 'Optimising route with LocationIQ' : stops.length ? `${stops.length} mapped stops` : 'No mapped stops yet'}
           </Text>
         </View>
         <Pressable
@@ -487,7 +503,8 @@ function SimpleRouteMap({
 
       {!points.length ? (
         <View style={styles.mapEmptyState}>
-          <Ionicons name="pin-outline" size={28} color={colours.blue} />
+          <MascotSlot context="empty-map" />
+          <Ionicons name="pin-outline" size={28} color={colours.tealDark} />
           <Text style={styles.mapEmptyText}>Save places to see them here.</Text>
         </View>
       ) : null}
@@ -517,7 +534,7 @@ function SimpleRouteMap({
 
       {stops.length > 1 ? (
         <View style={styles.routeStatusPill}>
-          {routeLoading ? <Ionicons name="sync-outline" size={13} color={colours.blue} /> : null}
+          {routeLoading ? <Ionicons name="sync-outline" size={13} color={colours.tealDark} /> : null}
           <Text style={styles.routeStatusText} numberOfLines={1}>
             {routeLoading ? 'Loading route...' : route ? `${formatMeters(route.distanceMeters)} - ${formatDuration(route.durationSeconds)}` : routeError ?? routeOrderError ?? 'Route ready'}
           </Text>
@@ -560,8 +577,8 @@ function PlacesList({
     <View style={styles.placesPanel}>
       <View style={styles.placesPanelHeader}>
         <View>
-          <Text style={styles.placesTitle}>Places</Text>
-          <Text style={styles.placesSubtitle}>Choose how to review this itinerary.</Text>
+          <Text style={styles.placesTitle}>Saved stops</Text>
+          <Text style={styles.placesSubtitle}>Review the list without moving the map.</Text>
         </View>
         <View style={styles.exportActionRow}>
           <Pressable
@@ -602,24 +619,6 @@ function PlacesList({
             >
               <Text style={[styles.sortToggleText, active && styles.sortToggleTextActive]} numberOfLines={1}>
                 {option.label}
-=======
-  const subtitle = savedAttractions.length
-    ? `${destination} - ${savedAttractions.length} saved places.`
-    : `${destination} - Save places from Discover to see them on your map.`;
-
-  return (
-    <ScreenContainer showTabs title="Map" subtitle={subtitle}>
-      {savedAttractions.length === 0 ? (
-        <EmptyMap destination={destination} />
-      ) : (
-        <>
-          <View style={styles.summaryCard}>
-            <View>
-              <Text style={styles.summaryLabel}>Selected destination</Text>
-              <Text style={styles.summaryTitle}>{destination}</Text>
-              <Text style={styles.summaryCopy}>
-                Saved places appear as pins below. Drag the map to move around.
->>>>>>> Stashed changes
               </Text>
             </Pressable>
           );
@@ -633,9 +632,10 @@ function PlacesList({
           ))
         ) : (
           <View style={styles.emptyPlacesState}>
-            <Ionicons name="heart-outline" size={26} color={colours.blue} />
-            <Text style={styles.emptyPlacesTitle}>No places in this itinerary yet.</Text>
-            <Text style={styles.emptyPlacesCopy}>Save places from Discover or create a travel plan to start building the list.</Text>
+            <MascotSlot context="empty-saved" />
+            <Ionicons name="heart-outline" size={26} color={colours.coral} />
+            <Text style={styles.emptyPlacesTitle}>No places in this trip yet</Text>
+            <Text style={styles.emptyPlacesCopy}>Save places from Discover or create a trip plan to start building the list.</Text>
           </View>
         )}
       </ScrollView>
@@ -643,7 +643,6 @@ function PlacesList({
   );
 }
 
-<<<<<<< Updated upstream
 function PlaceSection({
   section,
   onRemovePlace,
@@ -812,27 +811,6 @@ function AppleWalletPremiumModal({
         </Animated.View>
       </View>
     </Modal>
-=======
-          <RouteMapCard
-            stops={routeStops}
-            places={savedAttractions}
-            transportMode={transportMode}
-            useOptimisedRoute={useOptimisedRoute}
-            onOpenDirections={openDirections}
-            onTransportModeChange={setTransportMode}
-            onToggleRouteOrder={() => setUseOptimisedRoute((current) => !current)}
-            onRemovePlace={removeSavedPlace}
-          />
-
-          <View style={styles.placeList}>
-            {savedAttractions.map((place, index) => (
-              <MapPlaceCard key={place.id} place={place} index={index} />
-            ))}
-          </View>
-        </>
-      )}
-    </ScreenContainer>
->>>>>>> Stashed changes
   );
 }
 
@@ -841,7 +819,7 @@ function EmptyMap({ destination }: { destination: string }) {
     <View style={styles.emptyMapCard}>
       <View style={styles.emptyMapHeader}>
         <View style={styles.mapIcon}>
-          <Ionicons name="map-outline" size={23} color={colours.blue} />
+          <Ionicons name="map-outline" size={23} color={colours.tealDark} />
         </View>
         <View style={styles.mapHeaderBody}>
           <Text style={styles.mapTitle}>{destination}</Text>
@@ -852,7 +830,7 @@ function EmptyMap({ destination }: { destination: string }) {
         <View style={styles.mapGridLineOne} />
         <View style={styles.mapGridLineTwo} />
         <View style={styles.mapEmptyState}>
-          <Ionicons name="pin-outline" size={34} color={colours.blue} />
+          <Ionicons name="pin-outline" size={34} color={colours.tealDark} />
           <Text style={styles.emptyTitle}>No map pins yet.</Text>
           <Text style={styles.emptyCopy}>Save places from Discover to see them on your map.</Text>
           <PrimaryButton title="Discover Places" onPress={() => router.push('/feed')} />
@@ -898,7 +876,7 @@ function RouteMapCard({
     <View style={styles.mapCard}>
       <View style={styles.mapHeader}>
         <View style={styles.mapIcon}>
-          <Ionicons name="map-outline" size={23} color={colours.blue} />
+          <Ionicons name="map-outline" size={23} color={colours.tealDark} />
         </View>
         <View style={styles.mapHeaderBody}>
           <Text style={styles.mapTitle}>Saved places map</Text>
@@ -942,7 +920,7 @@ function RouteMapCard({
               onPress={() => onTransportModeChange(option.value)}
               style={[styles.transportButton, selected && styles.transportButtonSelected]}
             >
-              <Ionicons name={option.icon} size={17} color={selected ? colours.white : colours.blue} />
+              <Ionicons name={option.icon} size={17} color={selected ? colours.white : colours.tealDark} />
               <Text style={[styles.transportButtonText, selected && styles.transportButtonTextSelected]}>
                 {option.label}
               </Text>
@@ -1052,7 +1030,7 @@ function InteractiveRouteMap({
 
         {!points.length ? (
           <View style={styles.mapEmptyState}>
-            <Ionicons name="pin-outline" size={22} color={colours.blue} />
+            <Ionicons name="pin-outline" size={22} color={colours.tealDark} />
             <Text style={styles.mapEmptyText}>Save places from Discover to see them on your map.</Text>
           </View>
         ) : null}
@@ -1135,7 +1113,7 @@ function MapControlButton({
 }) {
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={styles.mapControlButton}>
-      <Ionicons name={icon} size={15} color={colours.blue} />
+      <Ionicons name={icon} size={15} color={colours.tealDark} />
     </Pressable>
   );
 }
@@ -1385,7 +1363,7 @@ function MapPreviewCard({ stop, place }: { stop: RouteMapStop; place: Attraction
 function RouteStat({ icon, label }: { icon: keyof typeof Ionicons.glyphMap; label: string }) {
   return (
     <View style={styles.routeStat}>
-      <Ionicons name={icon} size={14} color={colours.blue} />
+      <Ionicons name={icon} size={14} color={colours.tealDark} />
       <Text style={styles.routeStatText}>{label}</Text>
     </View>
   );
@@ -1421,7 +1399,7 @@ function MapPlaceCard({ place, index }: { place: Attraction; index: number }) {
 function Meta({ icon, value }: { icon: keyof typeof Ionicons.glyphMap; value: string }) {
   return (
     <View style={styles.metaPill}>
-      <Ionicons name={icon} size={13} color={colours.blue} />
+      <Ionicons name={icon} size={13} color={colours.tealDark} />
       <Text style={styles.metaText} numberOfLines={1}>{value}</Text>
     </View>
   );
@@ -1709,7 +1687,6 @@ function formatDuration(durationSeconds: number) {
 }
 
 const styles = StyleSheet.create({
-<<<<<<< Updated upstream
   mapPageContent: {
     gap: spacing.md,
     paddingTop: spacing.lg,
@@ -1802,16 +1779,16 @@ const styles = StyleSheet.create({
   itineraryTabCreate: {
     minHeight: 38,
     borderRadius: radius.pill,
-    backgroundColor: colours.blueSoft,
+    backgroundColor: colours.tealSoft,
     borderWidth: 1,
-    borderColor: 'rgba(36,107,254,0.18)',
+    borderColor: 'rgba(18,168,158,0.18)',
     paddingHorizontal: spacing.md,
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.xs,
   },
   itineraryTabCreateText: {
-    color: colours.blue,
+    color: colours.tealDark,
     fontSize: 13,
     fontWeight: '900',
   },
@@ -1849,7 +1826,7 @@ const styles = StyleSheet.create({
     width: 42,
     height: 42,
     borderRadius: 21,
-    backgroundColor: colours.blue,
+    backgroundColor: colours.coral,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1858,7 +1835,7 @@ const styles = StyleSheet.create({
   },
   simpleRouteCanvas: {
     borderRadius: radius.lg,
-    backgroundColor: colours.blueSoft,
+    backgroundColor: colours.tealSoft,
     borderWidth: 1,
     borderColor: colours.line,
     overflow: 'hidden',
@@ -1868,7 +1845,7 @@ const styles = StyleSheet.create({
   },
   locationIqTileFallback: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: colours.blueSoft,
+    backgroundColor: colours.tealSoft,
   },
   locationIqTile: {
     position: 'absolute',
@@ -1883,7 +1860,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     height: 4,
     borderRadius: 2,
-    backgroundColor: colours.blue,
+    backgroundColor: colours.teal,
     opacity: 0.72,
   },
   routeStatusPill: {
@@ -1902,7 +1879,7 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
   },
   routeStatusText: {
-    color: colours.blue,
+    color: colours.tealDark,
     fontSize: 12,
     fontWeight: '900',
   },
@@ -2114,7 +2091,7 @@ const styles = StyleSheet.create({
   },
   limitCard: {
     borderRadius: radius.lg,
-    backgroundColor: colours.blueSoft,
+    backgroundColor: colours.tealSoft,
     borderWidth: 1,
     borderColor: colours.line,
     padding: spacing.lg,
@@ -2135,7 +2112,7 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   limitTitle: {
-    color: colours.blue,
+    color: colours.tealDark,
     fontSize: 17,
     fontWeight: '900',
   },
@@ -2144,8 +2121,6 @@ const styles = StyleSheet.create({
     lineHeight: 19,
     fontWeight: '700',
   },
-=======
->>>>>>> Stashed changes
   summaryCard: {
     borderRadius: radius.xl,
     backgroundColor: colours.ink,
@@ -2201,7 +2176,7 @@ const styles = StyleSheet.create({
   emptyMapCanvas: {
     minHeight: 520,
     borderRadius: radius.lg,
-    backgroundColor: colours.blueSoft,
+    backgroundColor: colours.tealSoft,
     borderWidth: 1,
     borderColor: colours.line,
     overflow: 'hidden',
@@ -2224,7 +2199,7 @@ const styles = StyleSheet.create({
     width: 50,
     height: 50,
     borderRadius: 25,
-    backgroundColor: colours.blueSoft,
+    backgroundColor: colours.tealSoft,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -2249,7 +2224,7 @@ const styles = StyleSheet.create({
   },
   routeStat: {
     borderRadius: radius.pill,
-    backgroundColor: colours.blueSoft,
+    backgroundColor: colours.tealSoft,
     paddingHorizontal: spacing.sm,
     paddingVertical: spacing.xs,
     flexDirection: 'row',
@@ -2257,7 +2232,7 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
   },
   routeStatText: {
-    color: colours.blue,
+    color: colours.tealDark,
     fontSize: 12,
     fontWeight: '900',
   },
@@ -2275,7 +2250,7 @@ const styles = StyleSheet.create({
   routeCanvas: {
     height: 260,
     borderRadius: radius.lg,
-    backgroundColor: colours.blueSoft,
+    backgroundColor: colours.tealSoft,
     borderWidth: 1,
     borderColor: colours.line,
     overflow: 'hidden',
@@ -2286,7 +2261,7 @@ const styles = StyleSheet.create({
     right: 0,
     top: 86,
     height: 1,
-    backgroundColor: 'rgba(36,107,254,0.12)',
+    backgroundColor: 'rgba(18,168,158,0.12)',
   },
   mapGridLineTwo: {
     position: 'absolute',
@@ -2294,7 +2269,7 @@ const styles = StyleSheet.create({
     bottom: 0,
     left: '48%',
     width: 1,
-    backgroundColor: 'rgba(36,107,254,0.12)',
+    backgroundColor: 'rgba(18,168,158,0.12)',
   },
   mapEmptyState: {
     ...StyleSheet.absoluteFillObject,
@@ -2304,7 +2279,7 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   mapEmptyText: {
-    color: colours.blue,
+    color: colours.tealDark,
     textAlign: 'center',
     fontWeight: '900',
   },
@@ -2312,7 +2287,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     height: 4,
     borderRadius: 2,
-    backgroundColor: colours.blue,
+    backgroundColor: colours.teal,
     opacity: 0.72,
   },
   mapPin: {
@@ -2322,7 +2297,7 @@ const styles = StyleSheet.create({
     borderRadius: 15,
     backgroundColor: colours.white,
     borderWidth: 2,
-    borderColor: colours.blue,
+    borderColor: colours.teal,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -2331,7 +2306,7 @@ const styles = StyleSheet.create({
     borderColor: colours.ink,
   },
   mapPinText: {
-    color: colours.blue,
+    color: colours.tealDark,
     fontSize: 12,
     fontWeight: '900',
   },
@@ -2370,7 +2345,7 @@ const styles = StyleSheet.create({
     fontSize: 13,
   },
   pinPopupRating: {
-    color: colours.blue,
+    color: colours.tealDark,
     fontSize: 12,
     fontWeight: '900',
   },
@@ -2423,7 +2398,7 @@ const styles = StyleSheet.create({
   },
   zoomLabel: {
     minWidth: 46,
-    color: colours.blue,
+    color: colours.tealDark,
     textAlign: 'center',
     fontSize: 12,
     fontWeight: '900',
@@ -2497,8 +2472,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
   },
   activeSideListItem: {
-    borderColor: colours.blue,
-    backgroundColor: colours.blueSoft,
+    borderColor: colours.coral,
+    backgroundColor: colours.coralSoft,
   },
   sideListImage: {
     width: 82,
@@ -2517,7 +2492,7 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
   },
   sideListStop: {
-    color: colours.blue,
+    color: colours.coralDark,
     fontSize: 11,
     fontWeight: '900',
     textTransform: 'uppercase',
@@ -2574,7 +2549,7 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   mapPreviewStop: {
-    color: colours.blue,
+    color: colours.tealDark,
     fontSize: 12,
     fontWeight: '900',
     textTransform: 'uppercase',
@@ -2618,11 +2593,11 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   transportButtonSelected: {
-    borderColor: colours.blue,
-    backgroundColor: colours.blue,
+    borderColor: colours.teal,
+    backgroundColor: colours.teal,
   },
   transportButtonText: {
-    color: colours.blue,
+    color: colours.tealDark,
     fontSize: 11,
     fontWeight: '900',
   },
@@ -2693,7 +2668,7 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   stopLabel: {
-    color: colours.blue,
+    color: colours.tealDark,
     fontSize: 12,
     fontWeight: '900',
     textTransform: 'uppercase',
@@ -2737,7 +2712,7 @@ const styles = StyleSheet.create({
   metaPill: {
     maxWidth: '100%',
     borderRadius: radius.pill,
-    backgroundColor: colours.blueSoft,
+    backgroundColor: colours.tealSoft,
     paddingHorizontal: spacing.sm,
     paddingVertical: spacing.xs,
     flexDirection: 'row',
@@ -2745,11 +2720,10 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   metaText: {
-    color: colours.blue,
+    color: colours.tealDark,
     fontSize: 11,
     fontWeight: '900',
   },
-<<<<<<< Updated upstream
   exportCard: {
     borderRadius: radius.xl,
     backgroundColor: colours.white,
@@ -2765,7 +2739,7 @@ const styles = StyleSheet.create({
     width: 50,
     height: 50,
     borderRadius: 25,
-    backgroundColor: colours.blueSoft,
+    backgroundColor: colours.tealSoft,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -2948,8 +2922,6 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     lineHeight: 20,
   },
-=======
->>>>>>> Stashed changes
   empty: {
     alignItems: 'center',
     justifyContent: 'center',
@@ -2966,7 +2938,7 @@ const styles = StyleSheet.create({
     width: 84,
     height: 84,
     borderRadius: 42,
-    backgroundColor: colours.blueSoft,
+    backgroundColor: colours.tealSoft,
     alignItems: 'center',
     justifyContent: 'center',
   },

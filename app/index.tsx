@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import React, { useEffect } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { MascotSlot } from '../components/MascotSlot';
 import { ScreenContainer } from '../components/ScreenContainer';
 import { useAuth } from '../context/AuthContext';
 import { colours, radius, spacing, typography } from '../styles/theme';
@@ -17,6 +18,7 @@ export default function IndexScreen() {
   return (
     <ScreenContainer scroll={false} contentStyle={styles.content}>
       <View style={styles.logo}>
+        <MascotSlot context="loading-destination" />
         <Ionicons name="paper-plane-outline" size={34} color={colours.ink} />
       </View>
       <Text style={styles.name}>Travio</Text>

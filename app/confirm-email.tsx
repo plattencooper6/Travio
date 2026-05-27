@@ -3,12 +3,12 @@ import { router, useLocalSearchParams } from 'expo-router';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { AuthInput } from '../components/AuthInput';
+import { MascotSlot } from '../components/MascotSlot';
 import { PrimaryButton } from '../components/PrimaryButton';
 import { ScreenContainer } from '../components/ScreenContainer';
 import { useAuth } from '../context/AuthContext';
 import { colours, radius, softShadow, spacing, typography } from '../styles/theme';
 
-const OTP_LENGTH = 6;
 const RESEND_COOLDOWN_SECONDS = 60;
 
 export default function ConfirmEmailScreen() {
@@ -36,7 +36,7 @@ export default function ConfirmEmailScreen() {
   }, [cooldown]);
 
   const updateCode = (value: string) => {
-    setCode(value.replace(/\D/g, '').slice(0, OTP_LENGTH));
+    setCode(value.replace(/\s+/g, ''));
     setError('');
   };
 
@@ -80,33 +80,34 @@ export default function ConfirmEmailScreen() {
     router.replace('/login');
   };
 
-  const resendLabel = cooldown > 0 ? `Resend Code in ${cooldown}s` : 'Resend Code';
+  const resendLabel = cooldown > 0 ? `Resend token in ${cooldown}s` : 'Resend token';
 
   return (
-    <ScreenContainer title="Enter your code" subtitle={`Travio sent a 6-digit code to ${displayEmail}.`}>
+    <ScreenContainer title="Enter your token" subtitle={`Travio sent a sign-in token to ${displayEmail}.`}>
       {authNotice ? <Text style={styles.notice}>{authNotice}</Text> : null}
       {error ? <Text style={styles.error}>{error}</Text> : null}
 
       <View style={styles.card}>
+        <MascotSlot context="account-success" />
         <View style={styles.icon}>
-          <Ionicons name="keypad-outline" size={28} color={colours.ink} />
+          <Ionicons name="keypad-outline" size={28} color={colours.coral} />
         </View>
         <Text style={styles.title}>Check your inbox</Text>
-        <Text style={styles.copy}>Enter the code from your Travio email. Codes are single-use and expire for your security.</Text>
+        <Text style={styles.copy}>Paste the token from your Travio email. Tokens are single-use and expire for your security.</Text>
         <AuthInput
-          label="6-digit code"
+          label="Email token"
           value={code}
           onChangeText={updateCode}
-          keyboardType="number-pad"
-          placeholder="000000"
-          maxLength={OTP_LENGTH}
+          autoCapitalize="none"
+          autoCorrect={false}
+          placeholder="Paste token"
           style={styles.codeInput}
         />
         <PrimaryButton
-          title="Verify Code"
+          title="Verify token"
           onPress={submit}
           loading={loading}
-          disabled={code.length !== OTP_LENGTH}
+          disabled={!code.trim()}
           icon={<Ionicons name="checkmark-circle-outline" size={18} color={colours.white} />}
         />
         <PrimaryButton
@@ -131,7 +132,7 @@ export default function ConfirmEmailScreen() {
 const styles = StyleSheet.create({
   card: {
     borderRadius: radius.xl,
-    backgroundColor: colours.white,
+    backgroundColor: colours.glassStrong,
     borderWidth: 1,
     borderColor: colours.line,
     padding: spacing.lg,
@@ -142,7 +143,7 @@ const styles = StyleSheet.create({
     width: 58,
     height: 58,
     borderRadius: 29,
-    backgroundColor: colours.creamDeep,
+    backgroundColor: colours.coralSoft,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -156,8 +157,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   codeInput: {
-    textAlign: 'center',
-    fontSize: 24,
+    fontSize: 18,
     fontWeight: '900',
     letterSpacing: 0,
   },

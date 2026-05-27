@@ -27,7 +27,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.xl,
     borderWidth: 1,
     borderColor: colours.line,
-    backgroundColor: colours.white,
+    backgroundColor: colours.glassStrong,
     padding: spacing.lg,
     ...softShadow,
   },

@@ -3,8 +3,10 @@ import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import { router } from 'expo-router';
 import React, { useMemo, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { EmptyState } from '../components/EmptyState';
 import { ItineraryDayCard } from '../components/ItineraryDayCard';
+import { LoadingState } from '../components/LoadingState';
 import { PrimaryButton } from '../components/PrimaryButton';
 import { ScreenContainer } from '../components/ScreenContainer';
 import { useAppData } from '../context/AppDataContext';
@@ -43,12 +45,12 @@ export default function PlansScreen() {
     setSuccess('');
 
     if (!savedAttractions.length) {
-      setError('Save a few places before generating a travel plan.');
+      setError('Save a few places before generating a trip plan.');
       return;
     }
 
     if (freeLimitReached) {
-      setError('Premium unlocks unlimited travel plans for this account.');
+      setError('Premium unlocks unlimited trip plans for this account.');
       return;
     }
 
@@ -64,9 +66,9 @@ export default function PlansScreen() {
 
       await addItinerary(itinerary);
       setSelectedPlanId(itinerary.id);
-      setSuccess(`${itinerary.days.length} day travel plan saved to your account.`);
+      setSuccess(`${itinerary.days.length} day trip plan saved to your account.`);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Could not generate this travel plan. Please try again.');
+      setError(caught instanceof Error ? caught.message : 'Could not generate this trip plan. Please try again.');
     } finally {
       setGenerating(false);
     }
@@ -77,7 +79,7 @@ export default function PlansScreen() {
     setSuccess('');
 
     if (!isPremium) {
-      setError('Travio Premium includes travel plan export and sharing.');
+      setError('Travio Premium includes trip plan export and sharing.');
       return;
     }
 
@@ -92,10 +94,10 @@ export default function PlansScreen() {
       await Sharing.shareAsync(file.uri, {
         mimeType: 'application/pdf',
         UTI: 'com.adobe.pdf',
-        dialogTitle: 'Share Travio travel plan',
+        dialogTitle: 'Share Travio trip plan',
       });
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Could not open sharing for this travel plan.');
+      setError(caught instanceof Error ? caught.message : 'Could not open sharing for this trip plan.');
     } finally {
       setSharing(false);
     }
@@ -103,31 +105,27 @@ export default function PlansScreen() {
 
   if (isLoading) {
     return (
-      <ScreenContainer showTabs title="Plans" subtitle="Build shareable itineraries from your saved places.">
-        <View style={styles.stateCard}>
-          <ActivityIndicator color={colours.ink} />
-          <Text style={styles.stateTitle}>Loading travel plans</Text>
-          <Text style={styles.stateCopy}>Checking saved places and account plans.</Text>
-        </View>
+      <ScreenContainer showTabs title="Trips" subtitle="Build shareable itineraries from your saved places.">
+        <LoadingState
+          title="Loading trip plans"
+          copy="Checking your saved places and route-ready itineraries."
+          mascotContext="route-generation"
+        />
       </ScreenContainer>
     );
   }
 
   return (
-    <ScreenContainer showTabs title="Plans" subtitle="Turn saved places into a realistic day-by-day travel plan.">
+    <ScreenContainer showTabs title="Trips" subtitle="Turn saved places into a clean day-by-day route.">
       {!savedAttractions.length ? (
-        <View style={styles.emptyCard}>
-          <View style={styles.emptyIcon}>
-            <Ionicons name="heart-outline" size={34} color={colours.ink} />
-          </View>
-          <Text style={styles.emptyTitle}>Save places to build a plan.</Text>
-          <Text style={styles.emptyCopy}>Discover places you like, save them, then Travio will organise them into a route-friendly itinerary.</Text>
-          <PrimaryButton
-            title="Go to Discover"
-            onPress={() => router.push('/feed')}
-            icon={<Ionicons name="compass-outline" size={18} color={colours.white} />}
-          />
-        </View>
+        <EmptyState
+          title="This trip is empty for now"
+          copy="Save a few places from Discover, then Travio can group them into a day that actually makes sense."
+          icon="calendar-outline"
+          actionLabel="Start building your trip"
+          onAction={() => router.push('/feed')}
+          mascotContext="empty-trips"
+        />
       ) : (
         <>
           <View style={styles.generatorCard}>
@@ -136,7 +134,7 @@ export default function PlansScreen() {
                 <Ionicons name="sparkles-outline" size={22} color={colours.ink} />
               </View>
               <View style={styles.generatorBody}>
-                <Text style={styles.generatorTitle}>Generate travel plan</Text>
+                <Text style={styles.generatorTitle}>Generate trip plan</Text>
                 <Text style={styles.generatorCopy}>
                   {savedAttractions.length} saved places will be grouped by area, route order, activity type and time of day.
                 </Text>
@@ -146,20 +144,27 @@ export default function PlansScreen() {
             {success ? <Text style={styles.success}>{success}</Text> : null}
             <View style={styles.actions}>
               <PrimaryButton
-                title={freeLimitReached ? 'View Premium' : 'Generate Travel Plan'}
+                title={freeLimitReached ? 'Unlock more trips' : 'Generate trip plan'}
                 onPress={freeLimitReached ? () => router.push('/premium') : generatePlan}
                 loading={generating}
+                variant={freeLimitReached ? 'locked' : 'primary'}
                 icon={<Ionicons name={freeLimitReached ? 'diamond-outline' : 'map-outline'} size={18} color={colours.white} />}
               />
               {selectedPlan ? (
                 <PrimaryButton
-                  title={isPremium ? 'Share travel plan' : 'Export with Premium'}
+                  title={isPremium ? 'Share trip plan' : 'Export with Premium'}
                   variant="secondary"
                   onPress={() => (isPremium ? sharePlan(selectedPlan) : router.push('/premium'))}
                   loading={sharing}
                   icon={<Ionicons name={isPremium ? 'share-outline' : 'diamond-outline'} size={18} color={colours.ink} />}
                 />
               ) : null}
+              <PrimaryButton
+                title="Open route map"
+                variant="secondary"
+                onPress={() => router.push('/map')}
+                icon={<Ionicons name="navigate-outline" size={18} color={colours.ink} />}
+              />
             </View>
           </View>
 
@@ -174,15 +179,15 @@ export default function PlansScreen() {
                     accessibilityRole="button"
                     accessibilityState={{ selected }}
                     onPress={() => setSelectedPlanId(plan.id)}
-                    style={[styles.planChip, selected && styles.activePlanChip]}
-                  >
+                  style={[styles.planChip, selected && styles.activePlanChip]}
+                >
                     <View style={styles.planChipIcon}>
                       <Ionicons name="document-text-outline" size={17} color={selected ? colours.white : colours.ink} />
                     </View>
                     <View style={styles.planChipBody}>
                       <Text style={[styles.planChipTitle, selected && styles.activePlanChipTitle]}>{plan.destination}</Text>
                       <Text style={[styles.planChipMeta, selected && styles.activePlanChipMeta]}>
-                        {plan.days.length} day{plan.days.length === 1 ? '' : 's'} - {new Date(plan.createdAt).toLocaleDateString()}
+                        {plan.days.length} day{plan.days.length === 1 ? '' : 's'} · {new Date(plan.createdAt).toLocaleDateString()}
                       </Text>
                     </View>
                   </Pressable>
@@ -196,7 +201,7 @@ export default function PlansScreen() {
               <View style={styles.planHeader}>
                 <View>
                   <Text style={styles.planHeaderTitle}>{selectedPlan.destination}</Text>
-                  <Text style={styles.planMeta}>{selectedPlan.days.length} day travel plan</Text>
+                  <Text style={styles.planMeta}>{selectedPlan.days.length} day trip plan · {selectedPlan.days.reduce((total, day) => total + day.items.length, 0)} stops</Text>
                 </View>
                 <View style={styles.planBadge}>
                   <Ionicons name="checkmark-circle" size={15} color={colours.green} />
@@ -210,8 +215,8 @@ export default function PlansScreen() {
           ) : (
             <View style={styles.stateCard}>
               <Ionicons name="calendar-outline" size={34} color={colours.ink} />
-              <Text style={styles.stateTitle}>Ready when you are.</Text>
-              <Text style={styles.stateCopy}>Generate your first plan and it will stay saved to this account.</Text>
+              <Text style={styles.stateTitle}>Ready when you are</Text>
+              <Text style={styles.stateCopy}>Generate your first plan and it will stay saved to your account.</Text>
             </View>
           )}
         </>
@@ -223,7 +228,7 @@ export default function PlansScreen() {
 const styles = StyleSheet.create({
   generatorCard: {
     borderRadius: radius.xl,
-    backgroundColor: colours.white,
+    backgroundColor: colours.glassStrong,
     borderWidth: 1,
     borderColor: colours.line,
     padding: spacing.lg,
@@ -239,7 +244,7 @@ const styles = StyleSheet.create({
     width: 50,
     height: 50,
     borderRadius: 25,
-    backgroundColor: colours.creamDeep,
+    backgroundColor: colours.coralSoft,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -274,40 +279,10 @@ const styles = StyleSheet.create({
     padding: spacing.md,
     fontWeight: '900',
   },
-  emptyCard: {
-    minHeight: 430,
-    borderRadius: radius.xl,
-    backgroundColor: colours.white,
-    borderWidth: 1,
-    borderColor: colours.line,
-    padding: spacing.xl,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.md,
-    ...softShadow,
-  },
-  emptyIcon: {
-    width: 82,
-    height: 82,
-    borderRadius: 41,
-    backgroundColor: colours.creamDeep,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  emptyTitle: {
-    ...typography.h2,
-    color: colours.ink,
-    textAlign: 'center',
-  },
-  emptyCopy: {
-    ...typography.body,
-    color: colours.muted,
-    textAlign: 'center',
-  },
   stateCard: {
     minHeight: 260,
     borderRadius: radius.xl,
-    backgroundColor: colours.white,
+    backgroundColor: colours.glassStrong,
     borderWidth: 1,
     borderColor: colours.line,
     padding: spacing.xl,
@@ -337,7 +312,7 @@ const styles = StyleSheet.create({
   planChip: {
     minHeight: 70,
     borderRadius: radius.lg,
-    backgroundColor: colours.white,
+    backgroundColor: colours.glassStrong,
     borderWidth: 1,
     borderColor: colours.line,
     paddingHorizontal: spacing.md,
@@ -347,14 +322,14 @@ const styles = StyleSheet.create({
     gap: spacing.md,
   },
   activePlanChip: {
-    backgroundColor: colours.ink,
-    borderColor: colours.ink,
+    backgroundColor: colours.coral,
+    borderColor: colours.coral,
   },
   planChipIcon: {
     width: 38,
     height: 38,
     borderRadius: 19,
-    backgroundColor: colours.creamDeep,
+    backgroundColor: colours.surfaceWarm,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -382,7 +357,7 @@ const styles = StyleSheet.create({
   },
   planHeader: {
     borderRadius: radius.xl,
-    backgroundColor: colours.ink,
+    backgroundColor: colours.charcoal,
     padding: spacing.lg,
     flexDirection: 'row',
     alignItems: 'center',

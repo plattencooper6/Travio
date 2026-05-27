@@ -3,6 +3,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import React from 'react';
 import { ImageBackground, StyleSheet, Text, View } from 'react-native';
+import { MascotSlot } from '../components/MascotSlot';
 import { PrimaryButton } from '../components/PrimaryButton';
 import { ScreenContainer } from '../components/ScreenContainer';
 import { colours, elevatedShadow, radius, spacing, typography } from '../styles/theme';
@@ -11,8 +12,9 @@ export default function OnboardingScreen() {
   return (
     <ScreenContainer contentStyle={styles.content}>
       <View style={styles.logoRow}>
+        <MascotSlot context="onboarding-welcome" />
         <View style={styles.logo}>
-          <Ionicons name="navigate-outline" size={32} color={colours.ink} />
+          <Ionicons name="navigate-outline" size={32} color={colours.coral} />
         </View>
         <Text style={styles.brand}>Travio</Text>
       </View>
@@ -28,9 +30,9 @@ export default function OnboardingScreen() {
           <Text style={styles.heroTopText}>Swipe, save, plan</Text>
         </View>
         <View style={styles.heroCopy}>
-          <Text style={styles.title}>Find places you actually want to visit.</Text>
+          <Text style={styles.title}>Find places worth saving.</Text>
           <Text style={styles.copy}>
-            Travio turns destination discovery into a visual feed, then maps your saved places into a clean travel plan.
+            Travio turns destination discovery into a visual feed, then maps your saves into a clean trip plan.
           </Text>
         </View>
       </ImageBackground>
@@ -41,11 +43,11 @@ export default function OnboardingScreen() {
       </View>
       <View style={styles.actions}>
         <PrimaryButton
-          title="Create Account"
+          title="Create profile"
           onPress={() => router.push('/signup')}
           icon={<Ionicons name="arrow-forward" size={18} color={colours.white} />}
         />
-        <PrimaryButton title="Log In" variant="secondary" onPress={() => router.push('/login')} />
+        <PrimaryButton title="Log in" variant="secondary" onPress={() => router.push('/login')} />
       </View>
       <Text style={styles.authMessage}>Accounts keep your saved places, preferences, and itineraries synced across sessions.</Text>
     </ScreenContainer>
@@ -55,7 +57,7 @@ export default function OnboardingScreen() {
 function Benefit({ icon, text }: { icon: keyof typeof Ionicons.glyphMap; text: string }) {
   return (
     <View style={styles.benefit}>
-      <Ionicons name={icon} size={18} color={colours.blue} />
+      <Ionicons name={icon} size={18} color={colours.coral} />
       <Text style={styles.benefitText}>{text}</Text>
     </View>
   );
@@ -74,7 +76,7 @@ const styles = StyleSheet.create({
     width: 62,
     height: 62,
     borderRadius: radius.xl,
-    backgroundColor: colours.white,
+    backgroundColor: colours.glassStrong,
     borderWidth: 1,
     borderColor: colours.line,
     alignItems: 'center',
@@ -136,7 +138,7 @@ const styles = StyleSheet.create({
   benefit: {
     minHeight: 48,
     borderRadius: radius.lg,
-    backgroundColor: colours.white,
+    backgroundColor: colours.glassStrong,
     borderWidth: 1,
     borderColor: colours.line,
     flexDirection: 'row',

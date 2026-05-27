@@ -3,6 +3,7 @@ import React, { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeInRight, FadeOutLeft } from 'react-native-reanimated';
 import { InterestSelector } from '../components/InterestSelector';
+import { MascotSlot } from '../components/MascotSlot';
 import { PrimaryButton } from '../components/PrimaryButton';
 import { ScreenContainer } from '../components/ScreenContainer';
 import { useAppData } from '../context/AppDataContext';
@@ -125,7 +126,8 @@ export default function ProfileSetupScreen() {
   };
 
   return (
-    <ScreenContainer title="Personalise Travio" subtitle="Your answers shape a recommendation feed that feels hand-picked.">
+    <ScreenContainer title="Personalise Travio" subtitle="Your answers shape a feed that feels hand-picked.">
+      <MascotSlot context="onboarding-welcome" />
       <View style={styles.progressHeader}>
         <View style={styles.progressTitleRow}>
           <Text style={styles.progressLabel}>{progressLabel}</Text>
@@ -183,7 +185,7 @@ function Segmented<T extends string>({
 const styles = StyleSheet.create({
   questionCard: {
     borderRadius: radius.xl,
-    backgroundColor: colours.white,
+    backgroundColor: colours.glassStrong,
     borderWidth: 1,
     borderColor: colours.line,
     padding: spacing.lg,
@@ -193,7 +195,7 @@ const styles = StyleSheet.create({
     gap: spacing.md,
   },
   kicker: {
-    color: colours.blue,
+    color: colours.coralDark,
     fontSize: 12,
     fontWeight: '900',
     textTransform: 'uppercase',
@@ -214,7 +216,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     borderWidth: 1,
     borderColor: colours.line,
-    backgroundColor: colours.white,
+    backgroundColor: colours.surfaceWarm,
     overflow: 'hidden',
   },
   segment: {
@@ -225,7 +227,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.sm,
   },
   activeSegment: {
-    backgroundColor: colours.ink,
+    backgroundColor: colours.coral,
   },
   segmentText: {
     color: colours.muted,
@@ -237,7 +239,7 @@ const styles = StyleSheet.create({
   },
   progressHeader: {
     borderRadius: radius.xl,
-    backgroundColor: colours.white,
+    backgroundColor: colours.glassStrong,
     borderWidth: 1,
     borderColor: colours.line,
     padding: spacing.lg,
@@ -256,7 +258,7 @@ const styles = StyleSheet.create({
     fontWeight: '900',
   },
   progressPercent: {
-    color: colours.blue,
+    color: colours.coralDark,
     fontWeight: '900',
   },
   progressDots: {
@@ -270,7 +272,7 @@ const styles = StyleSheet.create({
     backgroundColor: colours.line,
   },
   activeProgressDot: {
-    backgroundColor: colours.blue,
+    backgroundColor: colours.coral,
   },
   actions: {
     gap: spacing.md,

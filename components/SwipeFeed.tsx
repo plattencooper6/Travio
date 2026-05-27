@@ -106,9 +106,9 @@ export function SwipeFeed({ attractions, onSave, onSkip, onReveal, onAddToItiner
   return (
     <View style={styles.wrap}>
       <View style={styles.headerRow}>
-        <Text style={styles.count}>{remaining} places to review</Text>
+        <Text style={styles.count}>Worth saving?</Text>
         <Text style={styles.score}>
-          {current.recommendationScore ? `${current.recommendationScore}% match` : 'New place'}
+          {current.recommendationScore ? `${current.recommendationScore}% vibe match` : 'Hidden gem energy'}
         </Text>
       </View>
       <GestureDetector gesture={gesture}>
@@ -156,7 +156,7 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   score: {
-    color: colours.blue,
+    color: colours.tealDark,
     fontWeight: '900',
   },
   cardFrame: {
