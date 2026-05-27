@@ -14,7 +14,7 @@ const supabaseAnonKey =
 
 export const supabaseConfigError =
   !supabaseUrl || !supabaseAnonKey
-    ? 'Missing EXPO_PUBLIC_SUPABASE_URL or EXPO_PUBLIC_SUPABASE_ANON_KEY. Add them to .env.local before running Travio.'
+    ? 'Missing EXPO_PUBLIC_SUPABASE_URL or EXPO_PUBLIC_SUPABASE_ANON_KEY. Add them to .env.local for local builds, or to the Codemagic environment before building an IPA.'
     : null;
 
 export function assertSupabaseConfigured() {

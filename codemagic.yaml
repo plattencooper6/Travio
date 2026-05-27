@@ -12,6 +12,25 @@ workflows:
       - name: Install dependencies
         script: npm ci
 
+      - name: Write Expo environment
+        script: |
+          set -e
+
+          SUPABASE_URL_VALUE="${EXPO_PUBLIC_SUPABASE_URL:-${EXPO_SUPABASE_URL:-${SUPABASE_URL:-}}}"
+          SUPABASE_ANON_KEY_VALUE="${EXPO_PUBLIC_SUPABASE_ANON_KEY:-${EXPO_SUPABASE_ANON_KEY:-${SUPABASE_ANON_KEY:-${EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY:-${SUPABASE_PUBLISHABLE_KEY:-}}}}}"
+
+          if [ -z "$SUPABASE_URL_VALUE" ] || [ -z "$SUPABASE_ANON_KEY_VALUE" ]; then
+            echo "Missing Supabase config in Codemagic environment variables."
+            echo "Set EXPO_PUBLIC_SUPABASE_URL and EXPO_PUBLIC_SUPABASE_ANON_KEY, or the SUPABASE_URL/SUPABASE_ANON_KEY aliases."
+            exit 1
+          fi
+
+          {
+            echo "EXPO_PUBLIC_SUPABASE_URL=$SUPABASE_URL_VALUE"
+            echo "EXPO_PUBLIC_SUPABASE_ANON_KEY=$SUPABASE_ANON_KEY_VALUE"
+            echo "EXPO_PUBLIC_SUPABASE_STATE_TABLE=${EXPO_PUBLIC_SUPABASE_STATE_TABLE:-travio_app_state}"
+          } > .env.local
+
       - name: Generate Expo iOS project
         script: npx expo prebuild --platform ios --clean --non-interactive
 
