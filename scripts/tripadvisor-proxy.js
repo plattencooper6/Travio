@@ -144,8 +144,68 @@ function readTextSecret(value, label) {
   throw new Error(`${label} was provided but the file does not exist.`);
 }
 
-async function buildSignedAppleWalletPass(user, itinerary) {
+function fallbackPassModel(itinerary) {
+  const days = Array.isArray(itinerary.days) ? itinerary.days : [];
+  const stops = days.flatMap((day) => (Array.isArray(day.items) ? day.items : [])).slice(0, 6);
+
+  return {
+    brand: 'Travio',
+    title: `${itinerary.destination || 'Your trip'} trip`,
+    heading: itinerary.destination || 'Your trip',
+    subheading: `${days.length} day${days.length === 1 ? '' : 's'} itinerary`,
+    dateText: new Date(itinerary.createdAt || Date.now()).toLocaleDateString(),
+    stopCountText: `${stops.length} stop${stops.length === 1 ? '' : 's'}`,
+    stops: stops.map((item, index) => ({
+      key: item.attractionId || `stop-${index + 1}`,
+      order: item.travelOrder || index + 1,
+      time: item.time || `Stop ${index + 1}`,
+      title: item.placeName || 'Saved place',
+      subtitle: [item.category, item.area, item.estimatedDuration].filter(Boolean).join(' · '),
+      address: item.address,
+      notes: item.notes,
+      latitude: item.latitude,
+      longitude: item.longitude,
+    })),
+    colours: {
+      backgroundColor: '#211F24',
+      foregroundColor: '#FFFCF7',
+      labelColor: '#FFF6E8',
+      accentColor: '#FF5F5A',
+    },
+    barcode: {
+      message: `travio:${itinerary.id || 'itinerary'}`,
+    },
+    footerText: 'Travio Premium itinerary pass',
+  };
+}
+
+function normalisePassModel(passModel, itinerary) {
+  const fallback = fallbackPassModel(itinerary);
+  return {
+    ...fallback,
+    ...(passModel && typeof passModel === 'object' ? passModel : {}),
+    colours: {
+      ...fallback.colours,
+      ...(passModel?.colours || {}),
+    },
+    barcode: {
+      ...fallback.barcode,
+      ...(passModel?.barcode || {}),
+    },
+    stops: Array.isArray(passModel?.stops) && passModel.stops.length ? passModel.stops : fallback.stops,
+  };
+}
+
+function hexToPassRgb(value, fallback) {
+  const match = String(value || '').trim().match(/^#?([a-f0-9]{6})$/i);
+  if (!match) return fallback;
+  const raw = match[1];
+  return `rgb(${parseInt(raw.slice(0, 2), 16)},${parseInt(raw.slice(2, 4), 16)},${parseInt(raw.slice(4, 6), 16)})`;
+}
+
+async function buildSignedAppleWalletPass(user, itinerary, passModel) {
   const { Template, constants } = await import('@walletpass/pass-js');
+  const model = normalisePassModel(passModel, itinerary);
   const passTypeIdentifier = process.env.APPLE_WALLET_PASS_TYPE_ID?.trim();
   const teamIdentifier = process.env.APPLE_WALLET_TEAM_ID?.trim();
   const keyPassword = process.env.APPLE_WALLET_PRIVATE_KEY_PASSWORD || process.env.APPLE_WALLET_KEY_PASSWORD;
@@ -163,10 +223,10 @@ async function buildSignedAppleWalletPass(user, itinerary) {
         teamIdentifier,
         organizationName: 'Travio',
         description: 'Travio travel pass',
-        logoText: 'Travio',
-        foregroundColor: 'rgb(255,255,255)',
-        backgroundColor: 'rgb(17,17,20)',
-        labelColor: 'rgb(248,244,236)',
+        logoText: model.brand || 'Travio',
+        foregroundColor: hexToPassRgb(model.colours?.foregroundColor, 'rgb(255,255,255)'),
+        backgroundColor: hexToPassRgb(model.colours?.backgroundColor, 'rgb(33,31,36)'),
+        labelColor: hexToPassRgb(model.colours?.labelColor, 'rgb(248,244,236)'),
       }, undefined, undefined, { allowHttp });
 
   template.passTypeIdentifier = passTypeIdentifier;
@@ -198,52 +258,60 @@ async function buildSignedAppleWalletPass(user, itinerary) {
     template.setPrivateKey(privateKeyPem, keyPassword);
   }
 
-  const days = Array.isArray(itinerary.days) ? itinerary.days : [];
-  const stops = days.flatMap((day) => (Array.isArray(day.items) ? day.items : [])).slice(0, 6);
+  const stops = Array.isArray(model.stops) ? model.stops.slice(0, 6) : [];
   const pass = template.createPass({
     serialNumber: `${user.id || 'user'}-${itinerary.id || Date.now()}`,
-    description: `Travio travel pass for ${itinerary.destination || 'your trip'}`,
-    logoText: 'Travio',
+    description: model.title || `Travio travel pass for ${itinerary.destination || 'your trip'}`,
+    logoText: model.brand || 'Travio',
   });
 
   pass.primaryFields.add({
     key: 'destination',
     label: 'Destination',
-    value: itinerary.destination || 'Your trip',
+    value: model.heading || itinerary.destination || 'Your trip',
+  });
+  pass.secondaryFields.add({
+    key: 'date',
+    label: 'Date',
+    value: model.dateText || new Date(itinerary.createdAt || Date.now()).toLocaleDateString(),
   });
   pass.secondaryFields.add({
     key: 'stops',
     label: 'Stops',
-    value: String(stops.length),
-  });
-  pass.secondaryFields.add({
-    key: 'created',
-    label: 'Created',
-    value: new Date(itinerary.createdAt || Date.now()).toLocaleDateString(),
+    value: model.stopCountText || String(stops.length),
   });
   stops.slice(0, 3).forEach((item, index) => {
     pass.auxiliaryFields.add({
       key: `stop-${index + 1}`,
       label: item.time || `Stop ${index + 1}`,
-      value: item.placeName || 'Saved place',
+      value: item.title || 'Saved place',
     });
   });
   pass.backFields.add({
     key: 'summary',
     label: 'Itinerary',
-    value: stops.map((item, index) => `${item.time || `Stop ${index + 1}`}: ${item.placeName || 'Saved place'}`).join('\n') || 'Travio itinerary',
+    value: stops.map((item, index) => {
+      const title = item.title || 'Saved place';
+      const detail = [item.subtitle, item.address, item.notes].filter(Boolean).join(' · ');
+      return `${item.time || `Stop ${index + 1}`}: ${title}${detail ? `\n${detail}` : ''}`;
+    }).join('\n\n') || 'Travio itinerary',
+  });
+  pass.backFields.add({
+    key: 'footer',
+    label: 'Travio',
+    value: model.footerText || 'Travio Premium itinerary pass',
   });
   pass.barcodes = [
     {
       format: constants.barcodeFormat.QR,
-      message: `travio:${user.id || 'user'}:${itinerary.id || 'itinerary'}`,
+      message: model.barcode?.message || `travio:${user.id || 'user'}:${itinerary.id || 'itinerary'}`,
       messageEncoding: 'iso-8859-1',
     },
   ];
 
   const firstStop = stops.find((item) => Number.isFinite(Number(item.latitude)) && Number.isFinite(Number(item.longitude)));
   if (firstStop) {
-    pass.addLocation({ latitude: Number(firstStop.latitude), longitude: Number(firstStop.longitude) }, firstStop.placeName || 'Travio stop');
+    pass.addLocation({ latitude: Number(firstStop.latitude), longitude: Number(firstStop.longitude) }, firstStop.title || 'Travio stop');
   }
 
   return {
@@ -271,9 +339,10 @@ async function createAppleWalletPass(request, response) {
     return;
   }
 
-  const fileName = `${safeFileName(body.itinerary.destination)}-travio.pkpass`;
+  const passModel = normalisePassModel(body.passModel, body.itinerary);
+  const fileName = `${safeFileName(passModel.heading || body.itinerary.destination)}-travio.pkpass`;
   try {
-    const pass = await buildSignedAppleWalletPass(body.user, body.itinerary);
+    const pass = await buildSignedAppleWalletPass(body.user, body.itinerary, passModel);
     setCorsHeaders(response);
     response.writeHead(200, {
       'Content-Type': pass.mimeType,

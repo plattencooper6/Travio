@@ -10,7 +10,7 @@ import { useAuth } from '../context/AuthContext';
 import { colours, radius, softShadow, spacing, typography } from '../styles/theme';
 
 export default function LoginScreen() {
-  const { login, authNotice, setAuthNotice } = useAuth();
+  const { login, loginDemo, authNotice, setAuthNotice } = useAuth();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [error, setError] = useState('');
@@ -26,6 +26,21 @@ export default function LoginScreen() {
       router.replace({ pathname: '/confirm-email', params: { email: result.email, name: result.name } });
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Could not send your code.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const openDemoAccount = async () => {
+    setError('');
+    setAuthNotice(null);
+    setLoading(true);
+
+    try {
+      await loginDemo();
+      router.replace('/destination');
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Could not open the demo account.');
     } finally {
       setLoading(false);
     }
@@ -53,6 +68,13 @@ export default function LoginScreen() {
           onPress={submit}
           loading={loading}
           icon={<Ionicons name="send-outline" size={18} color={colours.white} />}
+        />
+        <PrimaryButton
+          title="Use demo account"
+          variant="secondary"
+          onPress={openDemoAccount}
+          disabled={loading}
+          icon={<Ionicons name="sparkles-outline" size={18} color={colours.ink} />}
         />
       </View>
       <Pressable onPress={() => router.push('/signup')} style={styles.linkButton}>

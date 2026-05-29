@@ -1,5 +1,6 @@
 import { Attraction } from '../types/attraction';
 import { Itinerary, ItineraryItem, ItineraryOptions } from '../types/itinerary';
+import { hasLocationIqApiKey, optimizeRouteWithLocationIq } from './locationIq';
 import { normaliseCategory } from './userPreferences';
 
 const slots = [
@@ -81,6 +82,21 @@ function areaOf(attraction: Attraction) {
     .trim() || area;
 }
 
+function fallbackOrder(attractions: Attraction[]) {
+  return attractions
+    .map((attraction, index) => ({ attraction, index }))
+    .sort((first, second) => {
+      const areaCompare = areaOf(first.attraction).localeCompare(areaOf(second.attraction));
+      if (areaCompare) return areaCompare;
+
+      const categoryCompare = normaliseCategory(first.attraction.category).localeCompare(normaliseCategory(second.attraction.category));
+      if (categoryCompare) return categoryCompare;
+
+      return first.index - second.index;
+    })
+    .map((item) => item.attraction);
+}
+
 function slotForAttraction(attraction: Attraction) {
   const bestTime = attraction.bestTimeToVisit.toLowerCase();
   const category = normaliseCategory(attraction.category);
@@ -94,7 +110,7 @@ function slotForAttraction(attraction: Attraction) {
 
 function orderByRoute(attractions: Attraction[]) {
   if (attractions.length < 2) return attractions;
-  if (!attractions.every(readCoordinates)) return attractions;
+  if (!attractions.every(readCoordinates)) return fallbackOrder(attractions);
 
   const ordered = [attractions[0]];
   const remaining = attractions.slice(1);
@@ -113,6 +129,23 @@ function orderByRoute(attractions: Attraction[]) {
   return ordered;
 }
 
+async function orderByLocationIq(attractions: Attraction[]) {
+  if (!hasLocationIqApiKey() || attractions.length < 3 || !attractions.every(readCoordinates)) {
+    return null;
+  }
+
+  const stops = attractions.map((attraction) => ({
+    attraction,
+    coordinates: {
+      lat: attraction.latitude,
+      lng: attraction.longitude,
+    },
+  }));
+  const ordered = await optimizeRouteWithLocationIq(stops);
+
+  return ordered?.map((stop) => stop.attraction) ?? null;
+}
+
 function buildItem(attraction: Attraction, routeIndex: number, slotOffset: number): ItineraryItem {
   const slot = slotForAttraction(attraction);
   const area = areaOf(attraction);
@@ -126,6 +159,8 @@ function buildItem(attraction: Attraction, routeIndex: number, slotOffset: numbe
     category: attraction.category,
     address: attraction.address,
     imageUrl: attraction.imageUrl,
+    latitude: attraction.latitude,
+    longitude: attraction.longitude,
     area,
     timeOfDay: slot.label,
     travelOrder: routeIndex + 1,
@@ -136,26 +171,39 @@ function itemSlotIndex(item: ItineraryItem) {
   return slots.findIndex((slot) => slot.label === item.timeOfDay);
 }
 
-export function generateItinerary(
-  destination: string,
-  savedAttractions: Attraction[],
-  options: ItineraryOptions
-): Itinerary {
-  const itemsPerDay = paceLimit[options.travelPace];
-  const routeOrderedAttractions = orderByRoute(savedAttractions);
-  const maximumStops = Math.max(1, options.numberOfDays * itemsPerDay);
-  const selectedAttractions = routeOrderedAttractions.slice(0, maximumStops);
-  const items = selectedAttractions.map((attraction, index) => buildItem(attraction, index, index % itemsPerDay));
+export function themeForDay(dayItems: ItineraryItem[], destination: string) {
+  const categories = dayItems.map((item) => normaliseCategory(item.category ?? '')).filter(Boolean);
+  const dominant = categories.reduce<Record<string, number>>((counts, category) => {
+    counts[category] = (counts[category] ?? 0) + 1;
+    return counts;
+  }, {});
+  const ordered = Object.entries(dominant).sort((first, second) => second[1] - first[1]).map(([category]) => category);
 
-  const days = Array.from({ length: options.numberOfDays }, (_, dayIndex) => {
+  if (ordered.includes('Food')) return 'Food + City Walk';
+  if (ordered.includes('Museums') || ordered.includes('Culture')) return 'Culture + Museums';
+  if (ordered.includes('Nature') || ordered.includes('Beaches') || ordered.includes('Landmarks')) return 'Nature + Scenic Stops';
+  if (ordered.includes('Shopping')) return 'Shopping + Local Streets';
+  if (ordered.includes('Family activities')) return 'Family + Easy Day';
+  if (ordered.includes('Adventure')) return 'Adventure + Outdoor Stops';
+
+  const firstArea = dayItems.find((item) => item.area)?.area;
+  return firstArea ? `${firstArea} Highlights` : `${destination} Highlights`;
+}
+
+function buildItineraryFromOrderedAttractions(destination: string, orderedAttractions: Attraction[], options: ItineraryOptions): Itinerary {
+  const itemsPerDay = paceLimit[options.travelPace];
+  const numberOfDays = Math.max(1, options.numberOfDays, Math.ceil(orderedAttractions.length / itemsPerDay));
+  const items = orderedAttractions.map((attraction, index) => buildItem(attraction, index, index % itemsPerDay));
+
+  const days = Array.from({ length: numberOfDays }, (_, dayIndex) => {
     const dayItems = items
       .slice(dayIndex * itemsPerDay, dayIndex * itemsPerDay + itemsPerDay)
       .sort((first, second) => itemSlotIndex(first) - itemSlotIndex(second) || (first.travelOrder ?? 0) - (second.travelOrder ?? 0));
-    const areas = [...new Set(dayItems.map((item) => item.area).filter(Boolean))];
+    const theme = themeForDay(dayItems, destination);
 
     return {
       dayNumber: dayIndex + 1,
-      title: areas.length ? `Day ${dayIndex + 1}: ${areas.join(' + ')}` : `Day ${dayIndex + 1} in ${destination}`,
+      title: `Day ${dayIndex + 1}: ${theme}`,
       items: dayItems,
     };
   }).filter((day) => day.items.length > 0);
@@ -166,6 +214,24 @@ export function generateItinerary(
     days,
     createdAt: new Date().toISOString(),
   };
+}
+
+export function generateItinerary(
+  destination: string,
+  savedAttractions: Attraction[],
+  options: ItineraryOptions
+): Itinerary {
+  const routeOrderedAttractions = orderByRoute(savedAttractions);
+  return buildItineraryFromOrderedAttractions(destination, routeOrderedAttractions, options);
+}
+
+export async function generateLogicalItinerary(
+  destination: string,
+  savedAttractions: Attraction[],
+  options: ItineraryOptions
+): Promise<Itinerary> {
+  const locationIqOrderedAttractions = await orderByLocationIq(savedAttractions).catch(() => null);
+  return buildItineraryFromOrderedAttractions(destination, locationIqOrderedAttractions ?? orderByRoute(savedAttractions), options);
 }
 
 export function buildSavedItinerary(destination: string, savedAttractions: Attraction[]): Itinerary {

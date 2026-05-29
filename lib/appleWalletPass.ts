@@ -2,6 +2,7 @@ import * as FileSystem from 'expo-file-system/legacy';
 import { Platform } from 'react-native';
 import { Itinerary } from '../types/itinerary';
 import { User } from '../types/user';
+import { TripPassCardModel, buildLegacyPassModelFromItinerary } from './tripPass';
 import { canUseOptionalLocalBackend, normaliseOptionalLocalUrl } from './localBackend';
 
 declare const process: {
@@ -68,7 +69,11 @@ function arrayBufferToBase64(buffer: ArrayBuffer) {
   return btoa(binary);
 }
 
-export async function requestAppleWalletPass(user: User | null | undefined, itinerary: Itinerary): Promise<AppleWalletPassResponse> {
+export async function requestAppleWalletPass(
+  user: User | null | undefined,
+  itinerary: Itinerary,
+  passModel: TripPassCardModel = buildLegacyPassModelFromItinerary(itinerary)
+): Promise<AppleWalletPassResponse> {
   if (!user?.isPremium) {
     return {
       status: 403,
@@ -87,7 +92,7 @@ export async function requestAppleWalletPass(user: User | null | undefined, itin
       'Content-Type': 'application/json',
       Accept: 'application/vnd.apple.pkpass, application/json',
     },
-    body: JSON.stringify({ user, itinerary }),
+    body: JSON.stringify({ user, itinerary, passModel }),
   });
 
   if (response.status === 403) {
@@ -106,7 +111,7 @@ export async function requestAppleWalletPass(user: User | null | undefined, itin
 
   return {
     status: 200,
-    fileName: `${safeFileName(itinerary.destination)}-travio.pkpass`,
+    fileName: `${safeFileName(passModel.heading || itinerary.destination)}-travio.pkpass`,
     mimeType: 'application/vnd.apple.pkpass',
     contentsBase64,
   };

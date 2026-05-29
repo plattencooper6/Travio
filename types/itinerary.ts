@@ -12,6 +12,8 @@ export type ItineraryItem = {
   category?: string;
   address?: string;
   imageUrl?: string;
+  latitude?: number;
+  longitude?: number;
 };
 
 export type ItineraryDay = {

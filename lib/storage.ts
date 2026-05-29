@@ -6,6 +6,7 @@ import { Itinerary } from '../types/itinerary';
 import { User } from '../types/user';
 import { UserPreferences } from '../types/preferences';
 import { deleteRemoteState, getRemoteState, isSupabaseRestConfigured, saveRemoteState } from './supabaseRest';
+import { isDemoUserId } from './demoAccount';
 
 const SESSION_KEY = 'travio.session';
 const SAVED_ATTRACTIONS_KEY = 'travio.savedAttractions';
@@ -84,6 +85,11 @@ function dedupeAttractions(attractions: Attraction[]) {
 async function saveJsonState(key: string, value: unknown, userId?: string, options: SaveStateOptions = {}) {
   const stateKey = scopedStateKey(key, userId);
 
+  if (isDemoUserId(userId)) {
+    await AsyncStorage.setItem(stateKey, JSON.stringify(value));
+    return;
+  }
+
   if (options.requireRemote) {
     if (!userId || !isSupabaseRestConfigured()) {
       throw new Error(options.errorMessage ?? 'Could not sync your account data. Please try again.');
@@ -107,6 +113,8 @@ async function getJsonState<T>(key: string, fallback: T, userId?: string) {
   const localRaw = await AsyncStorage.getItem(stateKey);
   if (localRaw) return parseJson<T>(localRaw, fallback);
 
+  if (isDemoUserId(userId)) return fallback;
+
   const remote = await getRemoteState<T>(stateKey, userId);
   if (remote !== undefined) {
     await AsyncStorage.setItem(stateKey, JSON.stringify(remote));
@@ -119,12 +127,14 @@ async function getJsonState<T>(key: string, fallback: T, userId?: string) {
 async function removeJsonState(key: string, userId?: string) {
   const stateKey = scopedStateKey(key, userId);
   await AsyncStorage.removeItem(stateKey);
+  if (isDemoUserId(userId)) return;
   void deleteRemoteState(stateKey, userId);
 }
 
 async function saveStringState(key: string, value: string, userId?: string) {
   const stateKey = scopedStateKey(key, userId);
   await AsyncStorage.setItem(stateKey, value);
+  if (isDemoUserId(userId)) return;
   void saveRemoteState(stateKey, value, userId);
 }
 
@@ -132,6 +142,8 @@ async function getStringState(key: string, userId?: string) {
   const stateKey = scopedStateKey(key, userId);
   const local = await AsyncStorage.getItem(stateKey);
   if (local) return local;
+
+  if (isDemoUserId(userId)) return null;
 
   const remote = await getRemoteState<string>(stateKey, userId);
   if (remote !== undefined) {

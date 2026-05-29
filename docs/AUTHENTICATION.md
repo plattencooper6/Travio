@@ -1,6 +1,6 @@
 # Travio Supabase OTP Auth Setup
 
-Travio uses Supabase email OTP authentication with Expo Router and AsyncStorage session persistence. Profile rows are stored in your `public."TravioTable1"` table, and optional per-user app state is stored in `public.travio_app_state`.
+Travio uses Supabase email OTP authentication with Expo Router and AsyncStorage session persistence. Profile rows are stored in your `public."TravioTable1"` table, optional per-user app state is stored in `public.travio_app_state`, and itinerary objects are stored in `public.trips`.
 
 ## Install
 
@@ -30,6 +30,7 @@ It creates:
 
 - `public."TravioTable1"` for profiles
 - `public.travio_app_state` for saved app state
+- `public.trips` for saved itinerary objects and pass-preview data
 - RLS policies so users can only access their own rows
 - A private trigger that creates a `TravioTable1` profile after signup
 - Column-level grants so `premium_status` cannot be changed by the mobile client

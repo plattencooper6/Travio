@@ -10,6 +10,7 @@ import { colours, elevatedShadow, gradients, radius, softShadow, spacing, typogr
 
 const premiumBenefits = [
   { icon: 'map' as const, title: 'Unlimited travel plans', copy: 'Plan more than one trip or create multiple versions for the same destination.' },
+  { icon: 'albums' as const, title: 'Swipe-through itineraries', copy: 'Move through each daily trip card like a visual travel deck.' },
   { icon: 'wallet' as const, title: 'Apple Wallet travel passes', copy: 'Keep your itinerary ready in Apple Wallet for faster access during trips.' },
   { icon: 'download' as const, title: 'Export/download PDF', copy: 'Save a clean PDF version of your trip plan for sharing or offline use.' },
   { icon: 'sparkles' as const, title: 'Smarter map planning', copy: 'Turn saved places into more useful plans as Travio grows.' },

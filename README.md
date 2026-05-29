@@ -28,6 +28,7 @@ Travio now uses real Supabase Auth instead of demo accounts:
 - Persistent Supabase sessions through AsyncStorage
 - Profile rows created automatically in `public."TravioTable1"`
 - Per-user app state stored in `public.travio_app_state` with RLS
+- Saved trips stored in `public.trips` with RLS, with AsyncStorage fallback for demo/offline use
 
 Set these variables in `.env.local`:
 
@@ -48,7 +49,7 @@ Run the SQL in [`supabase/travio_app_state.sql`](./supabase/travio_app_state.sql
 - Swipe right to save, swipe left to skip, plus backup action buttons.
 - 3-second hover or long-press reveal on attraction cards.
 - Saved places list with sorting and removal.
-- Itinerary generation from saved places.
+- Trips section with persisted itinerary objects, pass-style previews, day cards, and Premium swipe-through mode.
 - Premium-gated itinerary limits, friend and family travel previews, privacy settings.
 - PDF itinerary export through `expo-print` and `expo-sharing` for Premium users.
 

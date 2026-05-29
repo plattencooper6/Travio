@@ -10,11 +10,13 @@ import {
   userFromSession,
   verifyEmailOtp,
 } from '../lib/auth';
+import { createDemoUser, isDemoUserId } from '../lib/demoAccount';
 import { getPremiumIntroState, PremiumIntroState, savePremiumIntroState } from '../lib/storage';
 import { isSupabaseConfigured, supabase, supabaseConfigError } from '../lib/supabase';
 import { LoginInput, SignUpInput, SignUpResult, User } from '../types/user';
 
 const PENDING_OTP_KEY = 'travio.pendingEmailOtp';
+const DEMO_SESSION_KEY = 'travio.demoSession';
 const DEFAULT_PREMIUM_INTRO: PremiumIntroState = {
   introSeen: false,
   discountSeen: false,
@@ -36,6 +38,7 @@ type AuthContextValue = {
   shouldShowPremiumIntro: boolean;
   setAuthNotice: (message: string | null) => void;
   login: (input: LoginInput) => Promise<SignUpResult>;
+  loginDemo: () => Promise<User>;
   signup: (input: SignUpInput) => Promise<SignUpResult>;
   verifyOtp: (code: string, email?: string) => Promise<User>;
   resendOtp: () => Promise<void>;
@@ -79,6 +82,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  const enterDemoSession = useCallback(
+    async (persist = true) => {
+      const demoUser = createDemoUser();
+      const demoPremiumIntro = {
+        introSeen: true,
+        discountSeen: true,
+        premiumUnlocked: true,
+      };
+
+      setUser(demoUser);
+      setSession(null);
+      setPremiumIntro(demoPremiumIntro);
+      setAuthNotice(null);
+      await rememberPendingOtp(null);
+
+      if (persist) {
+        await AsyncStorage.setItem(DEMO_SESSION_KEY, 'true');
+      }
+
+      return demoUser;
+    },
+    [rememberPendingOtp]
+  );
+
   const syncSessionUser = useCallback(
     async (nextSession: Session | null) => {
       setSession(nextSession);
@@ -117,6 +144,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const storedPendingOtp = parsePendingOtp(await AsyncStorage.getItem(PENDING_OTP_KEY));
         if (mounted) {
           setPendingOtp(storedPendingOtp);
+        }
+
+        const hasDemoSession = (await AsyncStorage.getItem(DEMO_SESSION_KEY)) === 'true';
+        if (hasDemoSession) {
+          if (mounted) {
+            await enterDemoSession(false);
+          }
+          return;
         }
 
         const {
@@ -173,6 +208,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     async (input: LoginInput) => requestOtp(input, 'login'),
     [requestOtp]
   );
+
+  const loginDemo = useCallback(async () => enterDemoSession(), [enterDemoSession]);
 
   const signup = useCallback(
     async (input: SignUpInput) => requestOtp(input, 'signup'),
@@ -300,9 +337,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setSession(null);
     setPremiumIntro(DEFAULT_PREMIUM_INTRO);
     await rememberPendingOtp(null);
+    await AsyncStorage.removeItem(DEMO_SESSION_KEY);
     setAuthNotice(null);
-    await logoutUser();
-  }, [rememberPendingOtp]);
+    if (!isDemoUserId(user?.id)) {
+      await logoutUser();
+    }
+  }, [rememberPendingOtp, user?.id]);
 
   const shouldShowPremiumIntro = Boolean(user && !user.isPremium && !premiumIntro.introSeen);
 
@@ -317,6 +357,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       shouldShowPremiumIntro,
       setAuthNotice,
       login,
+      loginDemo,
       signup,
       verifyOtp,
       resendOtp,
@@ -333,6 +374,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       clearPendingOtp,
       isLoading,
       login,
+      loginDemo,
       logout,
       pendingOtp,
       premiumIntro,

@@ -64,6 +64,58 @@ export type Database = {
           },
         ];
       };
+      trips: {
+        Row: {
+          id: string;
+          user_id: string;
+          title: string;
+          destination: string;
+          start_date: string | null;
+          end_date: string | null;
+          itinerary_json: Json;
+          saved_places_json: Json;
+          completion_json: Json | null;
+          premium_json: Json | null;
+          is_archived: boolean;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id: string;
+          user_id: string;
+          title: string;
+          destination: string;
+          start_date?: string | null;
+          end_date?: string | null;
+          itinerary_json: Json;
+          saved_places_json: Json;
+          completion_json?: Json | null;
+          premium_json?: Json | null;
+          is_archived?: boolean;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          title?: string;
+          destination?: string;
+          start_date?: string | null;
+          end_date?: string | null;
+          itinerary_json?: Json;
+          saved_places_json?: Json;
+          completion_json?: Json | null;
+          premium_json?: Json | null;
+          is_archived?: boolean;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'trips_user_id_fkey';
+            columns: ['user_id'];
+            referencedRelation: 'users';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
     };
     Views: Record<string, never>;
     Functions: Record<string, never>;
