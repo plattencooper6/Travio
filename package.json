@@ -18,14 +18,14 @@
     "@react-native-async-storage/async-storage": "2.2.0",
     "@supabase/supabase-js": "2.105.4",
     "@walletpass/pass-js": "^7.2.0",
-    "expo": "~54.0.27",
+    "expo": "~54.0.36",
     "expo-constants": "~18.0.10",
-    "expo-file-system": "~19.0.22",
+    "expo-file-system": "~19.0.23",
     "expo-linear-gradient": "~15.0.7",
     "expo-linking": "~8.0.9",
     "expo-location": "~19.0.7",
     "expo-print": "~15.0.7",
-    "expo-router": "~6.0.17",
+    "expo-router": "~6.0.24",
     "expo-secure-store": "~15.0.7",
     "expo-sharing": "~14.0.7",
     "expo-status-bar": "~3.0.8",
@@ -42,6 +42,7 @@
   },
   "devDependencies": {
     "@types/react": "~19.1.10",
+    "ajv": "^7.2.4",
     "typescript": "~5.9.2"
   }
 }
