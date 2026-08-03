@@ -281,10 +281,19 @@ function FeedPage({
   const { width } = useWindowDimensions();
   const translateX = useSharedValue(0);
   const [imageFailed, setImageFailed] = useState(false);
+  const [detailsVisible, setDetailsVisible] = useState(false);
 
   useEffect(() => {
     setImageFailed(false);
+    setDetailsVisible(false);
   }, [item.id]);
+
+  useEffect(() => {
+    if (!isActive) return undefined;
+
+    const timer = setTimeout(() => setDetailsVisible(true), 5000);
+    return () => clearTimeout(timer);
+  }, [isActive, item.id]);
 
   const decide = useCallback(
     (decision: Decision) => {
@@ -397,12 +406,17 @@ function FeedPage({
             <Text style={styles.badgeText}>Pass</Text>
           </Animated.View>
 
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`${detailsVisible ? 'Hide' : 'Show'} details for ${item.attraction.name}`}
+            onPress={() => setDetailsVisible((visible) => !visible)}
+            style={styles.detailsTapTarget}
+          />
+
           <PlaceBody
             attraction={item.attraction}
             destination={destination}
-            isActive={isActive}
-            onLike={() => decide('like')}
-            onDislike={() => decide('dislike')}
+            detailsVisible={detailsVisible}
           />
         </ImageBackground>
       </Animated.View>
@@ -413,27 +427,14 @@ function FeedPage({
 function PlaceBody({
   attraction,
   destination,
-  isActive,
-  onLike,
-  onDislike,
+  detailsVisible,
 }: {
   attraction: Attraction;
   destination: string;
-  isActive: boolean;
-  onLike: () => void;
-  onDislike: () => void;
+  detailsVisible: boolean;
 }) {
-  const [detailsVisible, setDetailsVisible] = useState(false);
   const sourceLabel = attraction.source === 'tripadvisor' ? 'Tripadvisor' : 'Travel idea';
   const locationLabel = locationLabelForAttraction(attraction, destination);
-
-  useEffect(() => {
-    setDetailsVisible(false);
-    if (!isActive) return undefined;
-
-    const timer = setTimeout(() => setDetailsVisible(true), 5000);
-    return () => clearTimeout(timer);
-  }, [attraction.id, isActive]);
 
   return (
     <View style={styles.bottomPanel}>
@@ -458,19 +459,6 @@ function PlaceBody({
         <Text style={styles.quickTag}>Hidden gem energy</Text>
         <Text style={styles.quickTag}>{attraction.distanceText || 'Worth the detour'}</Text>
         <Text style={styles.quickTag}>{attraction.estimatedTime}</Text>
-      </View>
-
-      <View style={styles.actionRail}>
-        <Pressable accessibilityRole="button" accessibilityLabel={`Pass on ${attraction.name}`} onPress={onDislike} style={[styles.feedAction, styles.passAction]}>
-          <Ionicons name="close" size={24} color={colours.coral} />
-        </Pressable>
-        <Pressable accessibilityRole="button" accessibilityLabel={`Show details for ${attraction.name}`} onPress={() => setDetailsVisible((visible) => !visible)} style={styles.detailsAction}>
-          <Ionicons name="information-circle-outline" size={18} color={colours.ink} />
-          <Text style={styles.detailsActionText}>{detailsVisible ? 'Hide details' : 'Details'}</Text>
-        </Pressable>
-        <Pressable accessibilityRole="button" accessibilityLabel={`Save ${attraction.name}`} onPress={onLike} style={[styles.feedAction, styles.saveAction]}>
-          <Ionicons name="heart" size={23} color={colours.white} />
-        </Pressable>
       </View>
 
       {detailsVisible ? (
@@ -619,6 +607,14 @@ const styles = StyleSheet.create({
     paddingBottom: TAB_BAR_SPACE + spacing.md,
     gap: spacing.sm,
   },
+  detailsTapTarget: {
+    position: 'absolute',
+    top: 130,
+    right: 0,
+    bottom: 280,
+    left: 0,
+    zIndex: 1,
+  },
   vibeCopy: {
     color: 'rgba(255,255,255,0.88)',
     fontSize: 13,
@@ -713,46 +709,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.sm,
     paddingVertical: spacing.xs,
     fontSize: 11,
-    fontWeight: '900',
-  },
-  actionRail: {
-    minHeight: 64,
-    borderRadius: radius.xl,
-    backgroundColor: 'rgba(255,252,247,0.18)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.2)',
-    padding: spacing.xs,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.sm,
-  },
-  feedAction: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  passAction: {
-    backgroundColor: colours.white,
-  },
-  saveAction: {
-    backgroundColor: colours.coral,
-  },
-  detailsAction: {
-    flex: 1,
-    minHeight: 52,
-    borderRadius: radius.pill,
-    backgroundColor: colours.white,
-    paddingHorizontal: spacing.md,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.xs,
-  },
-  detailsActionText: {
-    color: colours.ink,
     fontWeight: '900',
   },
   revealedDetails: {
