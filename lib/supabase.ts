@@ -2,7 +2,6 @@ import 'react-native-url-polyfill/auto';
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createClient } from '@supabase/supabase-js';
-import { AppState } from 'react-native';
 import { Database } from '../types/database';
 
 const legacyRestUrl = process.env?.EXPO_PUBLIC_SUPABASE_REST_URL?.trim().replace(/\/rest\/v1\/?$/, '');
@@ -33,24 +32,9 @@ export const supabase = createClient<Database>(
   {
     auth: {
       storage: AsyncStorage,
-      autoRefreshToken: true,
+      autoRefreshToken: false,
       persistSession: true,
       detectSessionInUrl: false,
     },
   }
 );
-
-// Keep mobile sessions fresh only while the app is foregrounded.
-AppState.addEventListener('change', (state) => {
-  if (!isSupabaseConfigured()) return;
-
-  if (state === 'active') {
-    supabase.auth.startAutoRefresh();
-  } else {
-    supabase.auth.stopAutoRefresh();
-  }
-});
-
-if (AppState.currentState === 'active' && isSupabaseConfigured()) {
-  supabase.auth.startAutoRefresh();
-}
